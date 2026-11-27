@@ -8,6 +8,7 @@
 // (service_role key, server-side only — never expose it to the client).
 
 import { supabaseConfigured, sbSelectAll } from './_supabase.js';
+import { USD_TO_XAF } from './pay/_lib.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -29,6 +30,18 @@ export default async function handler(req, res) {
     // returns 404 here, and letting that reject would take the service catalog
     // down with it for every visitor. app.js already falls back to its bundled
     // FAQ set, so an empty array is a graceful outcome, not an outage.
+    // Shop products (supabase/products.sql) ride on this endpoint for the same
+    // reason: GET /api/services?only=products, used by shop.js. Only the
+    // columns the shop shows are selected. Stock here is for display; the
+    // real check happens in api/pay/collect.js at checkout.
+    if (req.query?.only === 'products') {
+      const cols = 'sku,name,category,description,specs,condition,price_usd,stock,image_url';
+      const products = await sbSelectAll('products',
+        `select=${cols}&active=eq.true&price_usd=gt.0&order=category.asc,sort_order.asc`);
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
+      return res.status(200).json({ products, usd_xaf_rate: USD_TO_XAF, generatedAt: new Date().toISOString() });
+    }
+
     const [items, addons, faqs] = await Promise.all([
       sbSelectAll('services', 'active=eq.true&order=kind.asc,sort_order.asc'),
       sbSelectAll('service_addons', 'active=eq.true&order=sort_order.asc'),

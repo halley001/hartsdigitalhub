@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop: Laptops and Computer Gadgets | H@rts</title>
+  <meta name="description" content="Laptops and computer gadgets from H@rts. Pay with MTN Mobile Money or Orange Money, with delivery in Cameroon or pickup in Douala by appointment.">
+  <meta property="og:title" content="Shop: Laptops and Computer Gadgets | H@rts">
+  <meta property="og:description" content="Laptops and computer gadgets. Pay with Mobile Money, delivery in Cameroon or pickup in Douala by appointment.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://hartsdigitalhub.com/shop.html">
+  <meta property="og:site_name" content="H@rts">
+  <meta property="og:image" content="https://hartsdigitalhub.com/android-chrome-512x512.png">
+  <meta property="og:image:width" content="512">
+  <meta property="og:image:height" content="512">
+  <meta property="og:image:alt" content="H@rts shop">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://hartsdigitalhub.com/android-chrome-512x512.png">
+  <link rel="canonical" href="https://hartsdigitalhub.com/shop.html">
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#000000">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="hub.css">
+  <link rel="stylesheet" href="shop.css">
+</head>
+<body class="hub-body" data-page="shop">
+<a href="#shop-main" class="skip-link">Skip to content</a>
+<div class="hub-wrap">
+
+  <!-- Header (injected by site-chrome.js) -->
+  <header id="site-header"></header>
+
+  <main id="shop-main">
+    <section class="hub-section shop-section">
+      <div class="hub-section-head">
+        <span class="hub-kicker">Shop</span>
+        <h1 class="hub-section-title">Laptops and computer gadgets</h1>
+        <p class="hub-section-sub">Pay with MTN Mobile Money or Orange Money from a Cameroon number. We deliver in Cameroon, or you can collect in Douala by appointment.</p>
+      </div>
+
+      <ul class="shop-facts" aria-label="How buying works">
+        <li><span class="mono">01</span> Pick an item and enter your Mobile Money number.</li>
+        <li><span class="mono">02</span> Approve the payment prompt on your phone.</li>
+        <li><span class="mono">03</span> We message you on WhatsApp to arrange delivery or pickup.</li>
+      </ul>
+
+      <div class="shop-filters" id="shop-filters" role="toolbar" aria-label="Filter by category" hidden></div>
+
+      <div class="shop-grid" id="shop-grid" aria-live="polite" aria-busy="true">
+        <div class="shop-card shop-skel" aria-hidden="true"></div>
+        <div class="shop-card shop-skel" aria-hidden="true"></div>
+        <div class="shop-card shop-skel" aria-hidden="true"></div>
+      </div>
+
+      <div class="shop-empty" id="shop-empty" hidden>
+        <h2 class="cap-title" id="shop-empty-title">Nothing listed right now</h2>
+        <p class="cap-text" id="shop-empty-text">Message us on WhatsApp and we will tell you what we have in stock.</p>
+        <a class="hub-cta" href="https://wa.me/237622341343?text=Hi%2C%20what%20laptops%20or%20gadgets%20do%20you%20have%20in%20stock%3F" target="_blank" rel="noopener">Ask on WhatsApp</a>
+      </div>
+
+      <p class="shop-note">Prices are set in US dollars. Mobile Money charges the amount in XAF shown at checkout. Buying from outside Cameroon? <a href="https://wa.me/237622341343" target="_blank" rel="noopener">Message us on WhatsApp</a>.</p>
+    </section>
+  </main>
+
+  <!-- Footer (injected by site-chrome.js) -->
+  <footer id="site-footer"></footer>
+
+</div><!-- /hub-wrap -->
+
+<!-- Product detail + checkout -->
+<dialog class="shop-dialog" id="shop-dialog" aria-labelledby="sd-name">
+  <button class="shop-close" type="button" id="sd-close" aria-label="Close">&times;</button>
+
+  <div class="sd-view" id="sd-detail">
+    <div class="sd-media" id="sd-media"></div>
+    <div class="sd-body">
+      <p class="sd-meta mono" id="sd-meta"></p>
+      <h2 class="sd-name" id="sd-name"></h2>
+      <p class="sd-price"><span id="sd-usd"></span> <span class="sd-xaf mono" id="sd-xaf"></span></p>
+      <p class="cap-text" id="sd-desc"></p>
+      <ul class="sd-specs" id="sd-specs"></ul>
+
+      <form class="sd-form lead-form" id="sd-form" novalidate>
+        <div class="lead-field">
+          <label for="sd-qty">Quantity</label>
+          <select id="sd-qty" name="quantity"></select>
+        </div>
+        <div class="lead-field">
+          <label for="sd-phone">Mobile Money number</label>
+          <div class="sd-phone">
+            <span class="mono" aria-hidden="true">+237</span>
+            <input id="sd-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="6XX XXX XXX" required>
+          </div>
+        </div>
+        <div class="lead-field full">
+          <label for="sd-buyer">Your name</label>
+          <input id="sd-buyer" name="name" type="text" autocomplete="name" maxlength="80" required>
+        </div>
+        <fieldset class="lead-field full sd-method">
+          <legend>How you get it</legend>
+          <label><input type="radio" name="delivery_method" value="delivery" checked> Delivery in Cameroon</label>
+          <label><input type="radio" name="delivery_method" value="pickup"> Pickup in Douala by appointment</label>
+        </fieldset>
+        <div class="lead-field" data-delivery>
+          <label for="sd-city">City</label>
+          <input id="sd-city" name="city" type="text" autocomplete="address-level2" maxlength="60">
+        </div>
+        <div class="lead-field" data-delivery>
+          <label for="sd-address">Delivery address</label>
+          <input id="sd-address" name="address" type="text" autocomplete="street-address" maxlength="200" placeholder="Area, street, landmark">
+        </div>
+        <p class="lead-field full sd-small" id="sd-method-note">We agree any delivery cost with you on WhatsApp before we send the item.</p>
+
+        <div class="sd-total full">
+          <span class="mono">Total</span>
+          <strong id="sd-total"></strong>
+        </div>
+        <p class="lead-status" id="sd-error" role="alert"></p>
+        <div class="lead-actions">
+          <button class="lead-btn primary" type="submit" id="sd-pay">Pay with Mobile Money</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="sd-view sd-state" id="sd-state" hidden aria-live="polite">
+    <div class="sd-state-icon" id="sd-state-icon" aria-hidden="true"></div>
+    <h2 class="sd-name" id="sd-state-title"></h2>
+    <p class="cap-text" id="sd-state-text"></p>
+    <p class="sd-small mono" id="sd-state-ref"></p>
+    <div class="hub-hero-actions" id="sd-state-actions"></div>
+  </div>
+</dialog>
+
+<script defer src="hub.js"></script>
+<script defer src="site-chrome.js"></script>
+<script defer src="shop.js"></script>
+<!-- Vercel Web Analytics (cookieless, no consent banner required) -->
+<script defer src="/_vercel/insights/script.js"></script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
+</body>
+</html>

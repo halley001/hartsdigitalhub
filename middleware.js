@@ -24,6 +24,7 @@ const MAIN_ONLY_PATHS = new Set([
   '/privacy-policy.html',
   '/terms.html',
   '/reviews.html',
+  '/shop.html',
 ]);
 
 // Pages that belong to the app host only.

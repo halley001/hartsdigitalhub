@@ -27,6 +27,7 @@
     { label: 'Chatbots',       href: '/#chatbots',       key: 'chatbots' },
     { label: 'Work',           href: '/#work',           key: 'work' },
     { label: 'Pricing',        href: '/#pricing',        key: 'pricing' },
+    { label: 'Shop',           href: '/shop.html',       key: 'shop' },
     { label: 'Build Log',      href: 'insights.html',    key: 'insights' }
   ];
 
@@ -36,6 +37,7 @@
     { label: 'Chatbots',           href: '/#chatbots' },
     { label: 'Work',               href: '/#work' },
     { label: 'Pricing',            href: '/#pricing' },
+    { label: 'Shop',               href: '/shop.html' },
     { label: 'Build Log',          href: 'insights.html' },
     { label: 'Training',           href: 'training.html' },
     { label: 'Get a quote',        href: '/#quote' },

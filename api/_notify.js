@@ -121,6 +121,32 @@ export async function notifyNewLead(lead) {
   return fanOut({ subject: `New lead: ${who}`, text: formatLead(lead), replyTo: lead.email });
 }
 
+// A shop order Campay reported as paid. `payment` is the payments row, `lead`
+// the linked leads row (buyer name, city, address in summary) or null.
+// Same contract as notifyNewLead.
+export async function notifyShopOrderPaid(payment, lead) {
+  const line = (label, value) => (value ? `${label}: ${value}\n` : '');
+  const phone = (lead && lead.phone) || payment.phone;
+  const text =
+    `SHOP ORDER PAID — Mobile Money\n\n` +
+    line('Item', payment.package) +
+    line('Quantity', payment.quantity) +
+    line('Amount', `${payment.amount} XAF ($${payment.amount_usd})`) +
+    line('Operator', payment.operator) +
+    line('Campay ref', payment.reference) +
+    line('Our ref', payment.external_reference) +
+    line('Name', lead && lead.name) +
+    line('Phone', phone) +
+    line('Method', payment.delivery_method === 'pickup' ? 'Pickup in Douala by appointment' : 'Delivery') +
+    (lead && lead.summary ? `\nDetails:\n${lead.summary}\n` : '') +
+    `\nCheck the payment in the Campay dashboard before sending the item.\n` +
+    (phone ? `Message the buyer on WhatsApp: https://wa.me/${String(phone).replace(/[^0-9]/g, '')}\n` : '');
+  return fanOut({
+    subject: `Shop order paid: ${payment.quantity || 1} x ${payment.package}${lead && lead.name ? ' — ' + lead.name : ''}`,
+    text
+  });
+}
+
 // Same contract as notifyNewLead.
 export async function notifyNewReview(review) {
   return fanOut({

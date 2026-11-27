@@ -5,7 +5,7 @@
 
 import {
   fetchCampayTransaction, verifyCampaySignature,
-  supabaseConfigured, sbSelectOne, sbUpdate
+  supabaseConfigured, sbSelectOne, finalizePayment
 } from './_lib.js';
 
 export default async function handler(req, res) {
@@ -43,22 +43,7 @@ export default async function handler(req, res) {
 
     // Source of truth: ask Campay directly
     const txn = await fetchCampayTransaction(record.reference || reference);
-    const trueStatus = (txn.status || '').toUpperCase();
-    const amountOk = Number(txn.amount) === Number(record.amount);
-
-    let finalStatus = 'PENDING';
-    if (trueStatus === 'SUCCESSFUL' && amountOk) finalStatus = 'SUCCESSFUL';
-    else if (trueStatus === 'FAILED' || (trueStatus === 'SUCCESSFUL' && !amountOk)) finalStatus = 'FAILED';
-
-    if (finalStatus !== 'PENDING') {
-      await sbUpdate('payments', 'external_reference', record.external_reference, {
-        status: finalStatus,
-        operator: txn.operator || null,
-        operator_reference: txn.operator_reference || null,
-        signature_verified: signatureOk,
-        paid_at: finalStatus === 'SUCCESSFUL' ? new Date().toISOString() : null
-      });
-    }
+    const finalStatus = await finalizePayment(record, txn, { signature_verified: signatureOk });
 
     return res.status(200).json({ ok: true, status: finalStatus });
   } catch (e) {

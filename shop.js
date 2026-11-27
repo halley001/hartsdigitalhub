@@ -1,0 +1,433 @@
+/* ============================================================
+   H@rts — shop.js
+   Lists products from /api/services?only=products and runs a
+   Mobile Money checkout through /api/pay/collect.
+
+   Trust model: the browser sends WHAT is being bought (sku,
+   quantity, buyer details), never a price. The status shown
+   after paying is only what the server reports, and the server
+   only reports what Campay told it (webhook or its own check).
+   This page never decides that a payment succeeded.
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var WA = '237622341343';
+  var MAX_QTY = 5;
+  var POLL_MS = 4000;
+  var POLL_LIMIT_MS = 3 * 60 * 1000;
+
+  var CATEGORY_LABELS = {
+    laptops: 'Laptops',
+    accessories: 'Accessories',
+    storage: 'Storage',
+    networking: 'Networking',
+    other: 'Other'
+  };
+  var CONDITION_LABELS = { 'new': 'New', refurbished: 'Refurbished', used: 'Used' };
+
+  var state = { products: [], rate: 600, filter: 'all', current: null, polling: null };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function usd(n) {
+    var v = Number(n);
+    return '$' + v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  }
+  // Same rounding as usdToXaf() in api/pay/_lib.js.
+  function xafOf(amountUsd) { return Math.round(Number(amountUsd) * state.rate); }
+  function xaf(n) { return n.toLocaleString('fr-FR').replace(/ | /g, ' ') + ' XAF'; }
+
+  // Only https URLs or site-relative paths are used as image sources.
+  function safeImage(url) {
+    if (typeof url !== 'string') return null;
+    if (/^https:\/\//i.test(url) || /^\/(?!\/)/.test(url)) return url;
+    return null;
+  }
+
+  function specsOf(p) { return Array.isArray(p.specs) ? p.specs.filter(function (s) { return typeof s === 'string'; }) : []; }
+
+  function waLink(text) { return 'https://wa.me/' + WA + '?text=' + encodeURIComponent(text); }
+
+  // ── Catalog ─────────────────────────────────────────────
+  function load() {
+    fetch('/api/services?only=products', { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (data) {
+        state.products = Array.isArray(data.products) ? data.products : [];
+        if (Number(data.usd_xaf_rate) > 0) state.rate = Number(data.usd_xaf_rate);
+        renderFilters();
+        render();
+        openFromHash();
+      })
+      .catch(function (e) {
+        console.warn('shop: catalog unavailable', e);
+        showEmpty('The shop is unavailable right now', 'Please try again in a few minutes, or message us on WhatsApp and we will tell you what we have.');
+      });
+  }
+
+  function showEmpty(title, text) {
+    var grid = $('shop-grid');
+    grid.innerHTML = '';
+    grid.setAttribute('aria-busy', 'false');
+    $('shop-empty-title').textContent = title;
+    $('shop-empty-text').textContent = text;
+    $('shop-empty').hidden = false;
+  }
+
+  function renderFilters() {
+    var bar = $('shop-filters');
+    var seen = {};
+    state.products.forEach(function (p) { seen[p.category] = (seen[p.category] || 0) + 1; });
+    var cats = Object.keys(CATEGORY_LABELS).filter(function (c) { return seen[c]; });
+    bar.innerHTML = '';
+    if (cats.length < 2) { bar.hidden = true; return; }
+    [['all', 'All', state.products.length]].concat(cats.map(function (c) { return [c, CATEGORY_LABELS[c], seen[c]]; }))
+      .forEach(function (f) {
+        var b = el('button', 'shop-chip');
+        b.type = 'button';
+        b.dataset.filter = f[0];
+        b.setAttribute('aria-pressed', String(state.filter === f[0]));
+        b.appendChild(document.createTextNode(f[1] + ' '));
+        b.appendChild(el('span', 'mono', String(f[2])));
+        b.addEventListener('click', function () {
+          state.filter = f[0];
+          bar.querySelectorAll('.shop-chip').forEach(function (x) {
+            x.setAttribute('aria-pressed', String(x.dataset.filter === state.filter));
+          });
+          render();
+        });
+        bar.appendChild(b);
+      });
+    bar.hidden = false;
+  }
+
+  function media(p, cls) {
+    var box = el('div', cls);
+    var src = safeImage(p.image_url);
+    if (src) {
+      var img = el('img');
+      img.src = src;
+      img.alt = p.name;
+      img.loading = 'lazy';
+      img.addEventListener('error', function () { img.remove(); box.appendChild(el('span', 'shop-ph mono', CATEGORY_LABELS[p.category] || 'Item')); });
+      box.appendChild(img);
+    } else {
+      box.appendChild(el('span', 'shop-ph mono', CATEGORY_LABELS[p.category] || 'Item'));
+    }
+    return box;
+  }
+
+  function render() {
+    var grid = $('shop-grid');
+    grid.innerHTML = '';
+    grid.setAttribute('aria-busy', 'false');
+    if (!state.products.length) {
+      showEmpty('Nothing listed right now', 'Message us on WhatsApp and we will tell you what we have in stock.');
+      return;
+    }
+    $('shop-empty').hidden = true;
+
+    state.products
+      .filter(function (p) { return state.filter === 'all' || p.category === state.filter; })
+      .forEach(function (p) {
+        var out = !(Number(p.stock) > 0);
+        var card = el('article', 'shop-card' +(out ? ' is-out' : ''));
+        card.appendChild(media(p, 'shop-media'));
+
+        var body = el('div', 'shop-body');
+        var meta = el('p', 'shop-meta mono');
+        meta.appendChild(el('span', null, CATEGORY_LABELS[p.category] || 'Other'));
+        meta.appendChild(el('span', 'shop-cond', CONDITION_LABELS[p.condition] || 'New'));
+        body.appendChild(meta);
+        body.appendChild(el('h2', 'shop-name', p.name));
+
+        var specs = specsOf(p).slice(0, 3);
+        if (specs.length) {
+          var ul = el('ul', 'shop-specs');
+          specs.forEach(function (s) { ul.appendChild(el('li', null, s)); });
+          body.appendChild(ul);
+        }
+
+        var foot = el('div', 'shop-foot');
+        var price = el('p', 'shop-price');
+        price.appendChild(el('strong', null, usd(p.price_usd)));
+        price.appendChild(el('span', 'mono', '≈ ' + xaf(xafOf(p.price_usd))));
+        foot.appendChild(price);
+        foot.appendChild(el('p', 'shop-stock mono' + (out ? ' out' : ''), out ? 'Out of stock' : (p.stock <= 3 ? p.stock + ' left' : 'In stock')));
+        body.appendChild(foot);
+
+        var btn = el('button', 'hub-cta' + (out ? ' ghost' : ''), out ? 'Details' : 'View and buy');
+        btn.type = 'button';
+        btn.setAttribute('aria-label', (out ? 'Details: ' : 'View and buy: ') + p.name);
+        btn.addEventListener('click', function () { openProduct(p); });
+        body.appendChild(btn);
+
+        card.appendChild(body);
+        grid.appendChild(card);
+      });
+  }
+
+  // ── Detail + checkout ───────────────────────────────────
+  var dialog, form;
+
+  function openFromHash() {
+    var m = /^#p=(.+)$/.exec(location.hash);
+    if (!m) return;
+    var sku = decodeURIComponent(m[1]);
+    var p = state.products.filter(function (x) { return x.sku === sku; })[0];
+    if (p) openProduct(p);
+  }
+
+  function openProduct(p) {
+    state.current = p;
+    var out = !(Number(p.stock) > 0);
+
+    var mediaBox = $('sd-media');
+    mediaBox.innerHTML = '';
+    mediaBox.appendChild(media(p, 'sd-media-in'));
+
+    $('sd-meta').textContent = (CATEGORY_LABELS[p.category] || 'Other') + ' · ' + (CONDITION_LABELS[p.condition] || 'New') +
+      ' · ' + (out ? 'Out of stock' : p.stock + ' in stock');
+    $('sd-name').textContent = p.name;
+    $('sd-usd').textContent = usd(p.price_usd);
+    $('sd-xaf').textContent = '≈ ' + xaf(xafOf(p.price_usd));
+    $('sd-desc').textContent = p.description || '';
+    $('sd-desc').hidden = !p.description;
+
+    var ul = $('sd-specs');
+    ul.innerHTML = '';
+    specsOf(p).forEach(function (s) { ul.appendChild(el('li', null, s)); });
+    ul.hidden = !ul.children.length;
+
+    var qty = $('sd-qty');
+    qty.innerHTML = '';
+    var max = Math.max(1, Math.min(MAX_QTY, Number(p.stock) || 0));
+    for (var i = 1; i <= max; i++) {
+      var o = el('option', null, String(i));
+      o.value = String(i);
+      qty.appendChild(o);
+    }
+
+    form.hidden = out;
+    if (out) {
+      var outNote = $('sd-desc');
+      outNote.hidden = false;
+      outNote.textContent = (p.description ? p.description + ' ' : '') + 'This item is out of stock. Message us on WhatsApp to ask when it is back.';
+    }
+    $('sd-error').textContent = '';
+    showView('detail');
+    updateMethod();
+    updateTotal();
+
+    if (history.replaceState) history.replaceState(null, '', '#p=' + encodeURIComponent(p.sku));
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function showView(which) {
+    $('sd-detail').hidden = which !== 'detail';
+    $('sd-state').hidden = which === 'detail';
+  }
+
+  function updateTotal() {
+    var p = state.current;
+    if (!p) return;
+    var q = Number($('sd-qty').value) || 1;
+    var totalUsd = Math.round(Number(p.price_usd) * q * 100) / 100;
+    var totalXaf = xafOf(totalUsd);
+    $('sd-total').textContent = usd(totalUsd) + ' · ' + xaf(totalXaf);
+    $('sd-pay').textContent = 'Pay ' + xaf(totalXaf) + ' with Mobile Money';
+  }
+
+  function method() {
+    var r = form.querySelector('input[name="delivery_method"]:checked');
+    return r ? r.value : 'delivery';
+  }
+
+  function updateMethod() {
+    var delivery = method() === 'delivery';
+    form.querySelectorAll('[data-delivery]').forEach(function (n) { n.hidden = !delivery; });
+    $('sd-method-note').textContent = delivery
+      ? 'We agree any delivery cost with you on WhatsApp before we send the item.'
+      : 'We message you on WhatsApp to set a pickup time in Douala. We have no walk-in shop.';
+  }
+
+  function normalizePhone(raw) {
+    var d = String(raw || '').replace(/\D/g, '');
+    if (d.length === 12 && d.indexOf('237') === 0) d = d.slice(3);
+    return d.length === 9 ? d : null;
+  }
+
+  function closeDialog() {
+    if (dialog.open) dialog.close();
+    onClosed(); // run now, not only on the async 'close' event
+  }
+
+  function onClosed() {
+    stopPolling();
+    state.current = null;
+    if (/^#p=/.test(location.hash) && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  function submit(e) {
+    e.preventDefault();
+    var p = state.current;
+    if (!p) return;
+    var err = $('sd-error');
+    err.textContent = '';
+
+    var phone = normalizePhone($('sd-phone').value);
+    var name = $('sd-buyer').value.trim();
+    var m = method();
+    var city = $('sd-city').value.trim();
+    var address = $('sd-address').value.trim();
+
+    if (!phone) { err.textContent = 'Enter your 9-digit MTN or Orange number, for example 6XX XXX XXX.'; $('sd-phone').focus(); return; }
+    if (name.length < 2) { err.textContent = 'Enter your name so we know who the order is for.'; $('sd-buyer').focus(); return; }
+    if (m === 'delivery' && (!city || address.length < 5)) {
+      err.textContent = 'Enter your city and a delivery address.';
+      (city ? $('sd-address') : $('sd-city')).focus();
+      return;
+    }
+
+    var btn = $('sd-pay');
+    btn.disabled = true;
+    btn.textContent = 'Sending the payment request…';
+
+    fetch('/api/pay/collect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        product: p.sku,
+        quantity: Number($('sd-qty').value) || 1,
+        phone: phone,
+        name: name,
+        delivery_method: m,
+        city: m === 'delivery' ? city : '',
+        address: m === 'delivery' ? address : ''
+      })
+    })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.data.external_reference) {
+          throw new Error(res.data.error || 'We could not start the payment.');
+        }
+        showPending(res.data);
+        startPolling(res.data.external_reference);
+      })
+      .catch(function (e2) {
+        err.textContent = (e2 && e2.message ? e2.message : 'We could not start the payment.') + ' Please try again, or message us on WhatsApp.';
+      })
+      .then(function () {
+        btn.disabled = false;
+        updateTotal();
+      });
+  }
+
+  // ── Payment status (read-only from the server) ──────────
+  function setState(kind, title, text, ref, actions) {
+    showView('state');
+    var icon = $('sd-state-icon');
+    icon.className = 'sd-state-icon is-' + kind;
+    icon.textContent = kind === 'ok' ? '✓' : kind === 'fail' ? '!' : '';
+    $('sd-state-title').textContent = title;
+    $('sd-state-text').textContent = text;
+    $('sd-state-ref').textContent = ref ? 'Reference: ' + ref : '';
+    var box = $('sd-state-actions');
+    box.innerHTML = '';
+    (actions || []).forEach(function (a) {
+      var n;
+      if (a.href) {
+        n = el('a', 'hub-cta' + (a.ghost ? ' ghost' : ''), a.label);
+        n.href = a.href;
+        n.target = '_blank';
+        n.rel = 'noopener';
+      } else {
+        n = el('button', 'hub-cta' + (a.ghost ? ' ghost' : ''), a.label);
+        n.type = 'button';
+        n.addEventListener('click', a.onClick);
+      }
+      box.appendChild(n);
+    });
+    $('sd-state-title').focus && $('sd-state-title').setAttribute('tabindex', '-1');
+    $('sd-state-title').focus();
+  }
+
+  function showPending(d) {
+    var how = d.ussd_code ? ' If no prompt appears, dial ' + d.ussd_code + ' to approve it.' : '';
+    setState('wait', 'Approve the payment on your phone',
+      'We sent a request for ' + xaf(Number(d.amount_xaf)) + ' to your Mobile Money number. Enter your PIN on your phone to approve it.' + how +
+      ' Keep this window open while we wait for Mobile Money to confirm.',
+      d.external_reference, []);
+  }
+
+  function stopPolling() {
+    if (state.polling) { clearTimeout(state.polling.timer); state.polling = null; }
+  }
+
+  function startPolling(ref) {
+    stopPolling();
+    var started = Date.now();
+    var p = state.current;
+    var name = p ? p.name : 'my order';
+    state.polling = { timer: null };
+
+    function tick() {
+      if (!state.polling) return;
+      fetch('/api/pay/collect?ref=' + encodeURIComponent(ref), { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.ok ? r.json() : { status: 'PENDING' }; })
+        .catch(function () { return { status: 'PENDING' }; })
+        .then(function (d) {
+          if (!state.polling) return;
+          var s = String(d.status || 'PENDING').toUpperCase();
+          if (s === 'SUCCESSFUL') {
+            stopPolling();
+            setState('ok', 'Payment received',
+              'Mobile Money reported your payment for ' + name + ' as successful. Our team checks every payment and will message you on WhatsApp to arrange ' +
+              (method() === 'pickup' ? 'a pickup time.' : 'delivery.'),
+              ref, [{ label: 'Message us on WhatsApp', href: waLink('Hi, I paid for ' + name + ' in the H@rts shop. Reference: ' + ref) },
+                    { label: 'Back to the shop', ghost: true, onClick: closeDialog }]);
+          } else if (s === 'FAILED') {
+            stopPolling();
+            setState('fail', 'The payment did not go through',
+              'Mobile Money reported this payment as failed or declined. You can try again. If money left your account, message us with the reference below.',
+              ref, [{ label: 'Try again', onClick: function () { showView('detail'); } },
+                    { label: 'Message us on WhatsApp', ghost: true, href: waLink('Hi, my H@rts shop payment failed. Reference: ' + ref) }]);
+          } else if (Date.now() - started > POLL_LIMIT_MS) {
+            stopPolling();
+            setState('wait', 'Still waiting for Mobile Money',
+              'We have not had a confirmation yet. If you approved the payment, there is nothing more to do: our team checks it and messages you on WhatsApp. If you did not approve it, you can try again.',
+              ref, [{ label: 'Message us on WhatsApp', href: waLink('Hi, I am waiting on a H@rts shop payment. Reference: ' + ref) },
+                    { label: 'Try again', ghost: true, onClick: function () { showView('detail'); } }]);
+          } else {
+            state.polling.timer = setTimeout(tick, POLL_MS);
+          }
+        });
+    }
+    state.polling.timer = setTimeout(tick, POLL_MS);
+  }
+
+  // ── Boot ────────────────────────────────────────────────
+  function init() {
+    dialog = $('shop-dialog');
+    form = $('sd-form');
+    $('sd-close').addEventListener('click', closeDialog);
+    dialog.addEventListener('close', onClosed);
+    dialog.addEventListener('click', function (e) { if (e.target === dialog) closeDialog(); });
+    $('sd-qty').addEventListener('change', updateTotal);
+    form.querySelectorAll('input[name="delivery_method"]').forEach(function (r) { r.addEventListener('change', updateMethod); });
+    form.addEventListener('submit', submit);
+    window.addEventListener('hashchange', openFromHash);
+    load();
+  }
+
+  if (document.readyState !== 'loading') init();
+  else document.addEventListener('DOMContentLoaded', init);
+})();
