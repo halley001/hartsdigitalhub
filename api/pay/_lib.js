@@ -1,20 +1,42 @@
-// Shared helpers for the Campay payment endpoints.
+// Shared helpers for the Mobile Money payment endpoints (api/pay/*).
 // Underscore-prefixed → Vercel does NOT expose this as a route, but it can be imported.
 //
-// Required env vars (set in Vercel):
-//   CAMPAY_BASE_URL              — https://demo.campay.net (sandbox) or https://www.campay.net (live)
-//   CAMPAY_PERMANENT_TOKEN       — permanent access token from Campay app "APP KEYS" (preferred)
-//     ...or CAMPAY_USERNAME + CAMPAY_PASSWORD (app username/password) to fetch a temp token
-//   CAMPAY_WEBHOOK_KEY           — webhook/signature key from Campay app settings (optional, for signature check)
+// We take payments directly from the two operators, each in its own module
+// with the same shape (configured, start, status):
+//   _mtn.js     MTN Mobile Money, Collection API (Request to Pay)
+//   _orange.js  Orange Money, Web Payment
+// See those files for their env vars. Shared env vars:
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  — same as the leads endpoint
+//   USD_XAF_RATE        — USD → XAF rate for charging (default 600)
+//   PAY_CALLBACK_BASE   — where operators call us back (default
+//                         https://www.hartsdigitalhub.com; must match the
+//                         callback host registered with MTN)
 
-import crypto from 'crypto';
 import { notifyShopOrderPaid } from '../_notify.js';
+import * as mtn from './_mtn.js';
+import * as orange from './_orange.js';
 
-export const CAMPAY_BASE = (process.env.CAMPAY_BASE_URL || 'https://demo.campay.net').replace(/\/+$/, '');
+// --- Operators --------------------------------------------------------------
+
+export const PROVIDERS = { mtn, orange };
+export const getProvider = (key) => PROVIDERS[key] || null;
+
+export const CALLBACK_BASE = (process.env.PAY_CALLBACK_BASE || 'https://www.hartsdigitalhub.com').replace(/\/+$/, '');
+export const callbackUrl = (provider, externalReference) =>
+  `${CALLBACK_BASE}/api/pay/webhook?provider=${provider}&ref=${encodeURIComponent(externalReference)}`;
+
+// Cameroon prefixes (after 237). MTN: 67x, 650–654, 680–684.
+// Orange: 69x, 655–659, 685–689. The buyer's own choice always wins; this
+// only pre-selects and fills in when no choice was sent.
+export function detectOperator(phone237) {
+  const n = String(phone237 || '').replace(/^237/, '');
+  if (/^6(7\d|5[0-4]|8[0-4])/.test(n)) return 'mtn';
+  if (/^6(9\d|5[5-9]|8[5-9])/.test(n)) return 'orange';
+  return null;
+}
 
 // Prices are set in USD (canonical). We DISPLAY USD but CHARGE the XAF equivalent,
-// because Campay collects Mobile Money in XAF. Rate is env-configurable.
+// because Mobile Money in Cameroon is XAF. Rate is env-configurable.
 export const USD_TO_XAF = Number(process.env.USD_XAF_RATE || 600);
 export const usdToXaf = (usd) => Math.round(Number(usd) * USD_TO_XAF);
 
@@ -33,63 +55,12 @@ export const ADDON_PRICES_USD = {
   full_branding: 130
 };
 
-// --- Campay ---------------------------------------------------------------
-
-export async function getCampayToken() {
-  const permanent = process.env.CAMPAY_PERMANENT_TOKEN;
-  if (permanent) return permanent;
-
-  const username = process.env.CAMPAY_USERNAME;
-  const password = process.env.CAMPAY_PASSWORD;
-  if (!username || !password) throw new Error('Campay credentials not configured');
-
-  const r = await fetch(`${CAMPAY_BASE}/api/token/`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
-  });
-  if (!r.ok) throw new Error(`Campay token request failed (${r.status})`);
-  const data = await r.json();
-  return data.token;
-}
-
-// Normalize a Cameroon number to Campay's expected 237XXXXXXXXX form.
+// Normalize a Cameroon number to the 237XXXXXXXXX (MSISDN) form both operators use.
 export function normalizePhone(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
   if (digits.startsWith('237') && digits.length === 12) return digits;
   if (digits.length === 9) return '237' + digits;
   return null; // invalid
-}
-
-// Ask Campay for the true status of a transaction (authenticated) — source of truth.
-export async function fetchCampayTransaction(reference, token) {
-  const t = token || (await getCampayToken());
-  const r = await fetch(`${CAMPAY_BASE}/api/transaction/${encodeURIComponent(reference)}/`, {
-    headers: { Authorization: `Token ${t}` }
-  });
-  if (!r.ok) throw new Error(`Campay status query failed (${r.status})`);
-  return r.json(); // { reference, external_reference, status, amount, currency, operator, operator_reference, ... }
-}
-
-// Optional HS256 JWT signature check (Campay signs the callback with the webhook key).
-// Best-effort: returns true/false. We do NOT rely on this alone — we always re-query the txn.
-export function verifyCampaySignature(signature, webhookKey) {
-  try {
-    if (!signature || !webhookKey) return false;
-    const [header, payload, sig] = signature.split('.');
-    if (!header || !payload || !sig) return false;
-    const expected = crypto
-      .createHmac('sha256', webhookKey)
-      .update(`${header}.${payload}`)
-      .digest('base64')
-      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    // constant-time compare
-    const a = Buffer.from(sig);
-    const b = Buffer.from(expected);
-    return a.length === b.length && crypto.timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
 }
 
 // --- Supabase (REST) ------------------------------------------------------
@@ -160,10 +131,10 @@ export async function fetchProduct(sku) {
   return rows[0] || null;
 }
 
-// Turn Campay's answer for a PENDING payment into our final status and store
-// it. Used by both the webhook and the status check, so the rules live in one
-// place: SUCCESSFUL only when Campay says so AND the amount matches what we
-// asked for. The update only applies while the row is still PENDING, so two
+// Turn the operator's answer for a PENDING payment (normalized by _mtn.js or
+// _orange.js) into our final status and store it. Used by both the webhook and
+// the status check, so the rules live in one place: SUCCESSFUL only when the
+// operator says so AND the amount matches what we asked for. The update only applies while the row is still PENDING, so two
 // callers racing each other finalize once. Returns 'PENDING' | 'SUCCESSFUL' | 'FAILED'.
 export async function finalizePayment(record, txn, extra = {}) {
   const trueStatus = (txn.status || '').toUpperCase();

@@ -66,9 +66,9 @@ Two rules the drafts already follow, worth keeping:
 
 - **`payment-confirmed.html` sends from the webhook, never from `collect.js`.**
   At `collect` time the payment is `PENDING`; only `webhook.js` has re-queried
-  Campay and reconciled the amount. A receipt sent any earlier can be a receipt
+  the operator and reconciled the amount. A receipt sent any earlier can be a receipt
   for money that never arrived.
-- **Both currencies, always.** We bill USD and Campay collects XAF. A customer
+- **Both currencies, always.** We bill USD and MTN or Orange collects XAF. A customer
   holding a MoMo SMS for 75,000 XAF cannot match it to a receipt that only says
   $125.
 

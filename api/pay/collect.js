@@ -1,30 +1,31 @@
-// POST /api/pay/collect — starts a Campay Mobile Money "collect". Two kinds:
-//   { package, phone, lead_id?, add_ons? }   a package SETUP fee (app.js chat flow)
-//   { product, quantity, phone, name, delivery_method, city?, address? }
-//                                            a shop order (shop.js)
+// POST /api/pay/collect — starts a Mobile Money payment, directly with MTN or
+// Orange (api/pay/_mtn.js, api/pay/_orange.js). Two kinds:
+//   { package, phone, operator?, lead_id?, add_ons? }   a package SETUP fee (app.js chat flow)
+//   { product, quantity, phone, operator?, name, delivery_method, city?, address?, lang? }
+//                                                      a shop order (shop.js)
+//   operator is 'mtn' or 'orange'; when missing it is taken from the number.
+//   MTN: the buyer approves a prompt on their phone.
+//   Orange: the response carries payment_url; the buyer's browser goes there.
 //   Confirmation arrives via /api/pay/webhook.
-// GET  /api/pay/collect?ref=<external_reference> — polls a collection's status
-//   (was /api/pay/status).
+// GET  /api/pay/collect?ref=<external_reference> — polls a payment's status.
 //
 // Merged into one file (dispatched by req.method) to stay within the Vercel
-// Hobby plan's 12-serverless-function-per-deployment limit — adding
-// api/services.js as a 13th function pushed deploys over it. Safe to merge:
-// both directions are called only from our own client code (app.js's
-// initiatePayment/pollPaymentStatus, and shop.js) — unlike
-// /api/pay/webhook.js, which is Campay's registered external callback URL.
+// Hobby plan's 12-serverless-function-per-deployment limit.
 //
 // Prices are always read server-side (SETUP_FEES_USD for packages, the
 // `products` table for the shop). The client never sends an amount, and the
-// status a buyer sees is only ever what Campay reported to the server.
+// status a buyer sees is only ever what the operator reported to the server.
 
 import {
-  CAMPAY_BASE, SETUP_FEES_USD, ADDON_PRICES_USD, usdToXaf, getCampayToken, normalizePhone,
-  fetchCampayTransaction, supabaseConfigured, sbInsert, sbUpdate, sbSelectOne,
-  fetchProduct, finalizePayment
+  SETUP_FEES_USD, ADDON_PRICES_USD, usdToXaf, normalizePhone, detectOperator, getProvider,
+  callbackUrl, supabaseConfigured, sbInsert, sbUpdate, sbSelectOne, fetchProduct, finalizePayment
 } from './_lib.js';
 import crypto from 'crypto';
 
 const MAX_QTY = 5;
+// Where the buyer's browser comes back to after paying on Orange's page.
+const SHOP_URL = (process.env.SHOP_URL || 'https://shop.hartsdigitalhub.com').replace(/\/+$/, '');
+const APP_URL = (process.env.APP_URL || 'https://app.hartsdigitalhub.com').replace(/\/+$/, '');
 
 export default async function handler(req, res) {
   if (req.method === 'POST') {
@@ -34,10 +35,27 @@ export default async function handler(req, res) {
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
+// The operator the buyer chose, or the one their number belongs to, and
+// whether we can take payments with it yet. Returns { provider } or { error }.
+function pickProvider(body, from) {
+  const choice = body.operator === 'mtn' || body.operator === 'orange' ? body.operator : detectOperator(from);
+  if (!choice) return { status: 400, error: 'Choose MTN MoMo or Orange Money' };
+  const provider = getProvider(choice);
+  if (!provider.configured()) {
+    return {
+      status: 503,
+      code: 'provider_unavailable',
+      error: (choice === 'mtn' ? 'MTN MoMo' : 'Orange Money') + ' payments are not available yet. Message us on WhatsApp to pay.'
+    };
+  }
+  return { provider };
+}
+
 async function handleInitiate(req, res) {
   if (!supabaseConfigured()) return res.status(500).json({ error: 'Payment store not configured' });
 
-  const { package: pkg, phone, lead_id = null, add_ons = [] } = req.body || {};
+  const body = req.body || {};
+  const { package: pkg, phone, lead_id = null, add_ons = [] } = body;
 
   // Server-authoritative price (USD) — never trust an amount from the client
   const setupUsd = SETUP_FEES_USD[pkg];
@@ -49,12 +67,15 @@ async function handleInitiate(req, res) {
   const addonUsd = addonKeys.reduce((sum, k) => sum + ADDON_PRICES_USD[k], 0);
 
   const amountUsd = setupUsd + addonUsd;   // what we display/bill in USD
-  const amountXaf = usdToXaf(amountUsd);   // what Campay actually collects (Mobile Money is XAF)
+  const amountXaf = usdToXaf(amountUsd);   // what the operator collects (Mobile Money is XAF)
 
   const from = normalizePhone(phone);
   if (!from) return res.status(400).json({ error: 'Invalid phone number' });
 
-  return startCollect(res, {
+  const picked = pickProvider(body, from);
+  if (picked.error) return res.status(picked.status).json({ error: picked.error, code: picked.code || null });
+
+  return startCollect(res, picked.provider, {
     row: {
       lead_id,
       package: pkg,
@@ -62,7 +83,9 @@ async function handleInitiate(req, res) {
       add_ons: addonKeys.join(',') || null
     },
     amountUsd, amountXaf, from,
-    description: `Harts ${pkg} setup${addonKeys.length ? ' + ' + addonKeys.join('+') : ''} ($${amountUsd})`
+    description: `Harts ${pkg} setup${addonKeys.length ? ' + ' + addonKeys.join('+') : ''}`,
+    returnUrl: APP_URL + '/',
+    lang: body.lang
   });
 }
 
@@ -92,6 +115,10 @@ async function handleProductOrder(req, res) {
   const from = normalizePhone(b.phone);
   if (!from) return res.status(400).json({ error: 'Enter a Cameroon MTN or Orange number (9 digits)' });
 
+  // Before anything is stored: can we take this operator's payments at all?
+  const picked = pickProvider(b, from);
+  if (picked.error) return res.status(picked.status).json({ error: picked.error, code: picked.code || null });
+
   let product;
   try {
     product = await fetchProduct(sku);
@@ -118,7 +145,7 @@ async function handleProductOrder(req, res) {
       package: product.sku,
       summary: `Shop order: ${quantity} x ${product.name} ($${amountUsd}). ` +
         (method === 'delivery' ? `Delivery to: ${address}, ${city}.` : 'Pickup by appointment in Douala.'),
-      lang: 'en',
+      lang: b.lang === 'fr' ? 'fr' : 'en',
       source: 'shop'
     });
   } catch (e) {
@@ -126,7 +153,7 @@ async function handleProductOrder(req, res) {
     return res.status(500).json({ error: 'Could not create order' });
   }
 
-  return startCollect(res, {
+  return startCollect(res, picked.provider, {
     row: {
       lead_id: lead.id,
       package: product.sku,
@@ -135,23 +162,27 @@ async function handleProductOrder(req, res) {
       delivery_method: method
     },
     amountUsd, amountXaf, from,
-    description: `Harts shop: ${quantity} x ${product.name}`.slice(0, 90) + ` ($${amountUsd})`
+    description: `Harts shop: ${quantity} x ${product.name}`,
+    returnUrl: SHOP_URL + '/',
+    lang: b.lang
   });
 }
 
-// ── Shared: record PENDING, then ask Campay to collect ─────────────────────
-async function startCollect(res, { row, amountUsd, amountXaf, from, description }) {
+// ── Shared: record PENDING, then ask the operator to collect ──────────────
+async function startCollect(res, provider, { row, amountUsd, amountXaf, from, description, returnUrl, lang }) {
   const external_reference = crypto.randomUUID();
 
-  // 1) Record the intent as PENDING before calling the gateway.
-  //    amount = XAF actually charged (matches Campay for reconciliation); amount_usd = billed price.
+  // 1) Record the intent as PENDING before calling the operator.
+  //    amount = what the operator charges (matches its records for reconciliation);
+  //    amount_usd = the billed price.
   try {
     await sbInsert('payments', {
       ...row,
+      provider: provider.name,
       external_reference,
       amount: amountXaf,
       amount_usd: amountUsd,
-      currency: 'XAF',
+      currency: provider.currency(),
       phone: from,
       status: 'PENDING'
     });
@@ -160,44 +191,39 @@ async function startCollect(res, { row, amountUsd, amountXaf, from, description 
     return res.status(500).json({ error: 'Could not create payment' });
   }
 
-  // 2) Ask Campay to collect from the customer's phone
+  // 2) Ask the operator to collect
   try {
-    const token = await getCampayToken();
-    const resp = await fetch(`${CAMPAY_BASE}/api/collect/`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Token ${token}` },
-      body: JSON.stringify({
-        amount: String(amountXaf),
-        currency: 'XAF',
-        from,
-        description,
-        external_reference
-      })
+    const back = `${returnUrl}?ref=${encodeURIComponent(external_reference)}`;
+    const started = await provider.start({
+      externalReference: external_reference,
+      amount: amountXaf,
+      phone: from,
+      description,
+      callbackUrl: callbackUrl(provider.name, external_reference),
+      returnUrl: back,
+      cancelUrl: back + '&cancelled=1',
+      lang
     });
 
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !data.reference) {
-      console.error('Campay collect failed:', resp.status, data);
-      await sbUpdate('payments', 'external_reference', external_reference, { status: 'FAILED' });
-      return res.status(502).json({ error: 'Could not start payment', detail: data?.message || null });
-    }
-
-    // 3) Save Campay's reference so the webhook/status can match it
-    await sbUpdate('payments', 'external_reference', external_reference, { reference: data.reference });
+    // 3) Save what the webhook/status check need to match and verify it
+    await sbUpdate('payments', 'external_reference', external_reference, {
+      reference: started.reference,
+      provider_token: started.provider_token || null,
+      provider_order_id: started.provider_order_id || null
+    });
 
     return res.status(201).json({
       external_reference,
-      reference: data.reference,
-      ussd_code: data.ussd_code || null,
-      operator: data.operator || null,
+      provider: provider.name,
+      payment_url: started.payment_url || null,   // Orange: send the browser here
       amount_usd: amountUsd,
       amount_xaf: amountXaf,
       currency: 'XAF'
     });
   } catch (e) {
-    console.error('initiate error:', e);
+    console.error(`${provider.name} collect failed:`, e);
     await sbUpdate('payments', 'external_reference', external_reference, { status: 'FAILED' }).catch(() => {});
-    return res.status(500).json({ error: 'Payment initiation failed' });
+    return res.status(502).json({ error: 'Could not start payment' });
   }
 }
 
@@ -216,11 +242,12 @@ async function handleStatus(req, res) {
       return res.status(200).json({ status: record.status });
     }
 
-    // Still pending and we have a gateway reference → ask Campay server-side,
-    // in case its callback is late. Same rules as the webhook.
-    if (record.reference) {
+    // Still pending and the operator accepted it → ask the operator directly.
+    // MTN calls back only once, so this check is what catches a missed callback.
+    const provider = getProvider(record.provider);
+    if (record.reference && provider && provider.configured()) {
       try {
-        const txn = await fetchCampayTransaction(record.reference);
+        const txn = await provider.status(record);
         const finalStatus = await finalizePayment(record, txn);
         return res.status(200).json({ status: finalStatus });
       } catch (e) {

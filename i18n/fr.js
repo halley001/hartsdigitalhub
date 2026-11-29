@@ -408,6 +408,20 @@ window.HARTS_I18N.fr = {
   "This item is out of stock. Message us on WhatsApp to ask when it is back.":
     "Cet article est en rupture de stock. Écrivez-nous sur WhatsApp pour savoir quand il revient.",
   "Pay {amount} with Mobile Money": "Payer {amount} par Mobile Money",
+  "Pay with": "Payer avec",
+  "Choose MTN MoMo or Orange Money": "Choisissez MTN MoMo ou Orange Money",
+  "MTN MoMo payments are not available yet. Message us on WhatsApp to pay.":
+    "Le paiement MTN MoMo n'est pas encore disponible. Écrivez-nous sur WhatsApp pour payer.",
+  "Orange Money payments are not available yet. Message us on WhatsApp to pay.":
+    "Le paiement Orange Money n'est pas encore disponible. Écrivez-nous sur WhatsApp pour payer.",
+  "Taking you to Orange Money": "Redirection vers Orange Money",
+  "Confirm the payment of {amount} on the Orange Money page. You will come back here afterwards.":
+    "Confirmez le paiement de {amount} sur la page Orange Money. Vous reviendrez ici ensuite.",
+  "Checking your Orange Money payment": "Vérification de votre paiement Orange Money",
+  "We are confirming your payment with Orange Money. This takes a few seconds.":
+    "Nous confirmons votre paiement auprès d'Orange Money. Cela prend quelques secondes.",
+  "Orange Money says the payment was cancelled. We are confirming with Orange; this takes a few seconds.":
+    "Orange Money indique que le paiement a été annulé. Nous le confirmons auprès d'Orange ; cela prend quelques secondes.",
   "Enter your 9-digit MTN or Orange number, for example 6XX XXX XXX.": "Saisissez votre numéro MTN ou Orange à 9 chiffres, par exemple 6XX XXX XXX.",
   "Enter your name so we know who the order is for.": "Saisissez votre nom pour que nous sachions à qui est la commande.",
   "Enter your city and a delivery address.": "Saisissez votre ville et une adresse de livraison.",

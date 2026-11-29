@@ -29,7 +29,7 @@ alter table public.products add column if not exists category    text;          
 alter table public.products add column if not exists description text;
 alter table public.products add column if not exists specs       jsonb not null default '[]';  -- ["Intel Core i5-8350U", "8 GB RAM", "256 GB SSD"]
 alter table public.products add column if not exists condition   text not null default 'new';  -- 'new' | 'refurbished' | 'used'
-alter table public.products add column if not exists price_usd   numeric;          -- shown in USD; Campay charges the XAF equivalent
+alter table public.products add column if not exists price_usd   numeric;          -- shown in USD; MTN or Orange charges the XAF equivalent
 alter table public.products add column if not exists stock       int not null default 0;
 alter table public.products add column if not exists image_url   text;             -- https URL or a path like /assets/shop/t480.jpg
 alter table public.products add column if not exists sort_order  int not null default 0;
@@ -71,7 +71,7 @@ alter table public.payments add column if not exists delivery_method text;   -- 
 alter table public.payments add column if not exists stock_applied   boolean not null default false;
 
 -- ── Stock decrement ────────────────────────────────────────────────────────
--- Called by the server once a payment is confirmed SUCCESSFUL by Campay. It is
+-- Called by the server once a payment is confirmed SUCCESSFUL by MTN or Orange. It is
 -- idempotent per payment: it only applies when stock_applied is still false,
 -- so a webhook retry and a status check racing each other subtract once.
 create or replace function public.apply_payment_stock(p_external_reference text)

@@ -3,12 +3,12 @@
   PROPOSED. Nothing sends this yet.
 
   Where it would live: api/pay/webhook.js, at the exact point it writes
-  status = 'SUCCESSFUL' — and ONLY there. That branch already re-queries Campay
+  status = 'SUCCESSFUL' — and ONLY there. That branch already re-queries the operator (MTN or Orange)
   and reconciles the amount before it trusts the callback, which is precisely the
   guarantee a receipt needs. Do not send from api/pay/collect.js: at that point the
   payment is PENDING and a receipt would be a lie.
 
-  Note both currencies. We bill in USD and Campay collects XAF, so a customer who
+  Note both currencies. We bill in USD and MTN or Orange collects XAF, so a customer who
   sees only one of the two numbers cannot reconcile it against their MoMo SMS.
 
   Placeholders: {{name}} {{package}} {{add_ons}} {{amount_usd}} {{amount_xaf}}

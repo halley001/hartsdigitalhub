@@ -107,7 +107,7 @@ let selectedAddons = []; // keys of add-ons the client chose (e.g. ['logo'])
 let currentLeadId = null; // Supabase id of the saved lead, so a payment can link back to it
 
 // Server-authoritative setup fees (mirrors api/pay/_lib.js) — used only for display in chat
-// Prices are in USD (canonical). We display USD; Campay charges the XAF equivalent.
+// Prices are in USD (canonical). We display USD; MTN or Orange charges the XAF equivalent.
 // These FALLBACK_* constants are the resilience net for the knowledge-base hydration
 // below (see hydrateCatalogFromKB) — kept permanently, not just during migration, so
 // the chat is always usable even if /api/services is unreachable.
@@ -1470,7 +1470,7 @@ function getBotResponse(rawText, lang = currentLang) {
   // ── Payment / MoMo ───────────────────────────────────────────
   if (/(payment|paiement|momo|orange money|bank transfer|how.*pay|comment.*payer|how do i pay|moyen de paiement)/i.test(text)) {
     // If they've already picked a package and shared details, connect them to the
-    // team to finish + confirm payment (Campay sandbox = human verification).
+    // team to finish + confirm payment (a real person verifies it).
     if (selectedPackage && leadContext.name) return doHandoff(lang, true);
     if (/momo/i.test(text)) return { text: k.momo };
     return { text: k.payment };
@@ -1771,8 +1771,8 @@ function advanceLeadField(lang) {
     return { text: lang === 'fr' ? 'Et vous êtes dans quelle ville ?' : 'And which city are you in?' };
   }
 
-  // Complete → hand the whole payment to a human on WhatsApp. (Campay is in
-  // sandbox; a real person verifies + confirms payment.)
+  // Complete → hand the whole payment to a human on WhatsApp. (Automatic
+  // chat payments are switched off; a real person verifies + confirms payment.)
   awaitingLeadField = null;
   currentStage = 'payment';
   clearPending();
@@ -2039,7 +2039,7 @@ function handleMomoPayment(rawText, lang) {
   };
 }
 
-// Calls our serverless endpoint to start a Campay collection, then polls for the result.
+// Calls our serverless endpoint to start an MTN or Orange payment, then polls for the result.
 async function initiatePayment(pkg, phone, lang) {
   try {
     const res = await fetch('/api/pay/collect', {
@@ -2051,6 +2051,17 @@ async function initiatePayment(pkg, phone, lang) {
 
     if (!res.ok || !data.external_reference) {
       throw new Error(data.error || 'init failed');
+    }
+
+    // Orange Money: the payment is confirmed on Orange's own page. Open it in
+    // a new tab so the chat (and its polling) stays here.
+    if (data.payment_url && /^https:\/\/([a-z0-9-]+\.)*(orange\.(com|cm)|orange-money\.com)\//i.test(data.payment_url)) {
+      window.open(data.payment_url, '_blank', 'noopener');
+      addMessage('bot', lang === 'fr'
+        ? `Nous avons ouvert la page Orange Money pour ${xaf(data.amount_xaf)} (${usd(data.amount_usd)}) dans un nouvel onglet. Confirmez-y le paiement, puis revenez ici.`
+        : `We opened the Orange Money page for ${xaf(data.amount_xaf)} (${usd(data.amount_usd)}) in a new tab. Confirm the payment there, then come back here.`);
+      pollPaymentStatus(data.external_reference, lang, 0);
+      return;
     }
 
     addMessage('bot', lang === 'fr'
@@ -2430,7 +2441,7 @@ function doHandoff(lang, withDetails = false) {
   window.open(url, '_blank');
 
   // Order handed to a human. Payment is verified + confirmed by the team on
-  // WhatsApp (Campay is in sandbox) — the bot never auto-confirms payment.
+  // WhatsApp — the bot never auto-confirms payment.
   if (currentStage === 'payment') {
     currentStage = 'handoff';
     setTimeout(() => {

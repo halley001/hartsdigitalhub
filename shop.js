@@ -6,8 +6,13 @@
    Trust model: the browser sends WHAT is being bought (sku,
    quantity, buyer details), never a price. The status shown
    after paying is only what the server reports, and the server
-   only reports what Campay told it (webhook or its own check).
-   This page never decides that a payment succeeded.
+   only reports what MTN or Orange told it (webhook or its own
+   check). This page never decides that a payment succeeded.
+
+   MTN: the buyer approves a prompt on their phone while this
+   page polls. Orange: the server returns Orange's payment_url,
+   this page goes there, and Orange sends the buyer back to
+   /?ref=<reference>, where polling resumes (resumeReturn).
    ============================================================ */
 (function () {
   'use strict';
@@ -86,7 +91,7 @@
         if (Number(data.usd_xaf_rate) > 0) state.rate = Number(data.usd_xaf_rate);
         renderFilters();
         render();
-        openFromHash();
+        if (!resumeReturn()) openFromHash();
       })
       .catch(function (e) {
         console.warn('shop: catalog unavailable', e);
@@ -287,6 +292,62 @@
     return d.length === 9 ? d : null;
   }
 
+  // Same prefixes as detectOperator() in api/pay/_lib.js. Only pre-selects:
+  // the buyer can always pick the other operator.
+  function operatorOf(nine) {
+    if (/^6(7\d|5[0-4]|8[0-4])/.test(nine)) return 'mtn';
+    if (/^6(9\d|5[5-9]|8[5-9])/.test(nine)) return 'orange';
+    return null;
+  }
+
+  function operator() {
+    var r = form.querySelector('input[name="operator"]:checked');
+    return r ? r.value : 'mtn';
+  }
+
+  function onPhoneInput() {
+    var d = String($('sd-phone').value || '').replace(/\D/g, '').replace(/^237(?=\d{9})/, '');
+    if (d.length < 3) return;
+    var op = operatorOf(d);
+    if (!op) return;
+    var r = form.querySelector('input[name="operator"][value="' + op + '"]');
+    if (r && !r.checked) r.checked = true;
+  }
+
+  // An Orange payment leaves this page. What we need to pick it up again
+  // when Orange sends the buyer back is kept for this tab only.
+  var PENDING_KEY = 'shop_pending_payment';
+  function savePending(info) { try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(info)); } catch (e) { /* storage blocked */ } }
+  function readPending() { try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { return null; } }
+  function clearPending() { try { sessionStorage.removeItem(PENDING_KEY); } catch (e) { /* storage blocked */ } }
+
+  function isOrangeUrl(u) {
+    try { var h = new URL(u).hostname; return /(^|\.)(orange\.(com|cm)|orange-money\.com)$/i.test(h) && new URL(u).protocol === 'https:'; }
+    catch (e) { return false; }
+  }
+
+  // Back from Orange at /?ref=…: show the order's status and poll it.
+  // Returns true when it took over the page.
+  function resumeReturn() {
+    var params = new URLSearchParams(location.search);
+    var ref = params.get('ref');
+    if (!ref || !/^[0-9a-f-]{36}$/i.test(ref)) return false;
+    var info = readPending() || {};
+    if (info.ref !== ref) info = { ref: ref };
+    if (history.replaceState) history.replaceState(null, '', location.pathname);
+
+    var p = info.sku ? state.products.filter(function (x) { return x.sku === info.sku; })[0] : null;
+    if (p) openProduct(p); else if (!dialog.open) dialog.showModal();
+    state.current = p || null;
+    setState('wait', t('Checking your Orange Money payment'),
+      params.get('cancelled')
+        ? t('Orange Money says the payment was cancelled. We are confirming with Orange; this takes a few seconds.')
+        : t('We are confirming your payment with Orange Money. This takes a few seconds.'),
+      ref, []);
+    startPolling(ref, { name: info.name || (p && p.name), method: info.method });
+    return true;
+  }
+
   function closeDialog() {
     if (dialog.open) dialog.close();
     onClosed(); // run now, not only on the async 'close' event
@@ -333,19 +394,35 @@
         name: name,
         delivery_method: m,
         city: m === 'delivery' ? city : '',
-        address: m === 'delivery' ? address : ''
+        address: m === 'delivery' ? address : '',
+        operator: operator(),
+        lang: I && I.lang === 'fr' ? 'fr' : 'en'
       })
     })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d }; }); })
       .then(function (res) {
         if (!res.ok || !res.data.external_reference) {
-          throw new Error(res.data.error || t('We could not start the payment.'));
+          var e1 = new Error(res.data.error ? t(res.data.error) : t('We could not start the payment.'));
+          e1.final = res.data.code === 'provider_unavailable'; // nothing to retry: point to WhatsApp only
+          throw e1;
         }
-        showPending(res.data);
-        startPolling(res.data.external_reference);
+        var d = res.data;
+        var info = { ref: d.external_reference, sku: p.sku, name: p.name, method: m };
+        if (d.payment_url) {
+          if (!isOrangeUrl(d.payment_url)) throw new Error(t('We could not start the payment.'));
+          savePending(info);
+          setState('wait', t('Taking you to Orange Money'),
+            t('Confirm the payment of {amount} on the Orange Money page. You will come back here afterwards.', { amount: xaf(Number(d.amount_xaf)) }),
+            d.external_reference, []);
+          location.href = d.payment_url;
+          return;
+        }
+        showPending(d);
+        startPolling(d.external_reference, info);
       })
       .catch(function (e2) {
-        err.textContent = (e2 && e2.message ? e2.message : t('We could not start the payment.')) + ' ' + t('Please try again, or message us on WhatsApp.');
+        var msg = e2 && e2.message ? e2.message : t('We could not start the payment.');
+        err.textContent = e2 && e2.final ? msg : msg + ' ' + t('Please try again, or message us on WhatsApp.');
       })
       .then(function () {
         btn.disabled = false;
@@ -394,11 +471,14 @@
     if (state.polling) { clearTimeout(state.polling.timer); state.polling = null; }
   }
 
-  function startPolling(ref) {
+  function startPolling(ref, info) {
     stopPolling();
+    info = info || {};
     var started = Date.now();
-    var p = state.current;
-    var name = p ? p.name : t('my order');
+    var name = info.name || (state.current ? state.current.name : t('my order'));
+    var pickup = (info.method || method()) === 'pickup';
+    // "Try again" needs the product form; without it, close instead.
+    function retry() { if (state.current) showView('detail'); else closeDialog(); }
     state.polling = { timer: null };
 
     function tick() {
@@ -409,10 +489,11 @@
         .then(function (d) {
           if (!state.polling) return;
           var s = String(d.status || 'PENDING').toUpperCase();
+          if (s === 'SUCCESSFUL' || s === 'FAILED') clearPending();
           if (s === 'SUCCESSFUL') {
             stopPolling();
             setState('ok', t('Payment received'),
-              (method() === 'pickup'
+              (pickup
                 ? t('Mobile Money reported your payment for {name} as successful. Our team checks every payment and will message you on WhatsApp to arrange a pickup time.', { name: name })
                 : t('Mobile Money reported your payment for {name} as successful. Our team checks every payment and will message you on WhatsApp to arrange delivery.', { name: name })),
               ref, [{ label: t('Message us on WhatsApp'), href: waLink(t('Hi, I paid for {name} in the H@rts shop. Reference: {ref}', { name: name, ref: ref })) },
@@ -421,14 +502,14 @@
             stopPolling();
             setState('fail', t('The payment did not go through'),
               t('Mobile Money reported this payment as failed or declined. You can try again. If money left your account, message us with the reference below.'),
-              ref, [{ label: t('Try again'), onClick: function () { showView('detail'); } },
+              ref, [{ label: t('Try again'), onClick: retry },
                     { label: t('Message us on WhatsApp'), ghost: true, href: waLink(t('Hi, my H@rts shop payment failed. Reference: {ref}', { ref: ref })) }]);
           } else if (Date.now() - started > POLL_LIMIT_MS) {
             stopPolling();
             setState('wait', t('Still waiting for Mobile Money'),
               t('We have not had a confirmation yet. If you approved the payment, there is nothing more to do: our team checks it and messages you on WhatsApp. If you did not approve it, you can try again.'),
               ref, [{ label: t('Message us on WhatsApp'), href: waLink(t('Hi, I am waiting on a H@rts shop payment. Reference: {ref}', { ref: ref })) },
-                    { label: t('Try again'), ghost: true, onClick: function () { showView('detail'); } }]);
+                    { label: t('Try again'), ghost: true, onClick: retry }]);
           } else {
             state.polling.timer = setTimeout(tick, POLL_MS);
           }
@@ -447,6 +528,7 @@
     $('sd-qty').addEventListener('change', updateTotal);
     form.querySelectorAll('input[name="delivery_method"]').forEach(function (r) { r.addEventListener('change', updateMethod); });
     form.addEventListener('submit', submit);
+    $('sd-phone').addEventListener('input', onPhoneInput);
     window.addEventListener('hashchange', openFromHash);
     // Currency changed in the switcher, or rates arrived: redraw prices.
     document.addEventListener('harts:locale', function () {
