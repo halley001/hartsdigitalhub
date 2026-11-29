@@ -10,9 +10,59 @@
 import { supabaseConfigured, sbSelectAll } from './_supabase.js';
 import { USD_TO_XAF } from './pay/_lib.js';
 
+// Display currencies for i18n.js. Prices are set in USD; these rates only
+// draw an "≈ local" figure next to them. Nothing is ever charged at them:
+// Mobile Money checkout uses USD_TO_XAF, which also overrides XAF here so
+// the two never disagree.
+const DISPLAY_CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'XAF', 'XOF', 'NGN', 'GHS', 'KES', 'ZAR',
+  'MAD', 'EGP', 'AED', 'INR', 'CNY', 'JPY', 'AUD', 'CHF', 'BRL'];
+const RATES_SOURCE = 'https://open.er-api.com/v6/latest/USD'; // free, no key, updated daily
+const RATES_KEEP_MS = 6 * 60 * 60 * 1000;
+let ratesCache = null; // { at, body } for a warm function instance
+
+async function displayRates() {
+  if (ratesCache && Date.now() - ratesCache.at < RATES_KEEP_MS) return ratesCache.body;
+  const r = await fetch(RATES_SOURCE, { signal: AbortSignal.timeout(4000) });
+  if (!r.ok) throw new Error(`rates HTTP ${r.status}`);
+  const d = await r.json();
+  if (d.result !== 'success' || !d.rates) throw new Error('rates feed returned no rates');
+  const rates = {};
+  for (const c of DISPLAY_CURRENCIES) {
+    const v = Number(d.rates[c]);
+    if (v > 0) rates[c] = v;
+  }
+  rates.USD = 1;
+  rates.XAF = USD_TO_XAF;
+  const body = {
+    base: 'USD',
+    rates,
+    usd_xaf_rate: USD_TO_XAF,
+    updated: d.time_last_update_unix ? new Date(d.time_last_update_unix * 1000).toISOString() : null,
+    source: 'ExchangeRate-API',            // the feed's terms ask for this credit
+    source_url: 'https://www.exchangerate-api.com',
+  };
+  ratesCache = { at: Date.now(), body };
+  return body;
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  // GET /api/services?only=rates. Rides on this endpoint (no new function:
+  // the Hobby plan's 12-function cap). Needs no Supabase. If the feed is
+  // down, the page still gets XAF and shows every other currency as USD.
+  if (req.query?.only === 'rates') {
+    try {
+      const body = await displayRates();
+      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400');
+      return res.status(200).json(body);
+    } catch (err) {
+      console.warn('Display rates unavailable:', err.message);
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+      return res.status(200).json({ base: 'USD', rates: { USD: 1, XAF: USD_TO_XAF }, usd_xaf_rate: USD_TO_XAF, updated: null, source: null, source_url: null });
+    }
   }
 
   if (!supabaseConfigured()) {

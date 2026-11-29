@@ -740,6 +740,14 @@ body.paused .ld-pulse{display:none}
 .care-list li::before{content:"\2713";position:absolute;left:0;color:var(--accent);font-size:.82rem}
 .care-card .btn{margin-top:18px;align-self:flex-start}
 .price-foot{margin-top:34px;color:var(--text-secondary);font-size:.86rem;max-width:60ch}
+/* Visitor-currency figures added by i18n.js next to each USD price */
+.price-fig .loc-approx{margin-left:0}
+.price-num + .loc-approx{display:block;margin:-6px 0 0}
+.sme-band .loc-approx{font-size:.78rem}
+.price-foot-loc{margin-top:10px}
+.nav-end{display:flex;align-items:center;gap:12px}
+/* Phones: the switcher drops its globe and the quote button stays on one line, also in French */
+@media (max-width:420px){.nav{gap:10px}.nav-end{gap:8px}.nav-end .btn-sm{white-space:nowrap;padding:9px 10px;letter-spacing:.04em}.nav-end .loc-btn{padding:8px 9px}.nav-end .loc-btn svg{display:none}}
 
 /* ============================================================
    08 ACADEMY

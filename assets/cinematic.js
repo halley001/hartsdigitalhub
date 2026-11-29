@@ -5,6 +5,9 @@
 (function () {
   'use strict';
 
+  // French (or English) for strings set from script; see /i18n.js.
+  function tr(s) { return window.HartsI18n ? window.HartsI18n.t(s) : s; }
+
   var stage = document.getElementById('stage');
   var storyCanvas = document.getElementById('story');
   var hero = document.querySelector('.hero');
@@ -840,14 +843,14 @@
         if (!f.value.trim()) { invalid = true; f.style.borderColor = '#fff'; if (!invalid) f.focus(); }
       });
       if (invalid) {
-        if (note) note.textContent = 'A name and an email are enough. We reply to the email.';
+        if (note) note.textContent = tr('A name and an email are enough. We reply to the email.');
         return;
       }
 
       var v = read();
       var payload = payloadFor(v);
       form.classList.add('is-sending');
-      if (note) note.textContent = 'Sending…';
+      if (note) note.textContent = tr('Sending…');
 
       var finish = function (sent) {
         form.classList.remove('is-sending');

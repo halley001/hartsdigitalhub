@@ -480,10 +480,52 @@
   flex-direction: column;
   gap: 0.4rem;
 }
+.tr-lesson-content ol {
+  padding-left: 1.4rem;
+  margin-bottom: 1rem;
+  list-style: decimal;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.tr-lesson-content ul { list-style: disc; }
+.tr-lesson-content li ul { margin: 0.4rem 0 0; }
 .tr-lesson-content li { color: #aaa; }
+.tr-lesson-content li::marker { color: var(--muted); }
+
+/* Commands: a Git course lives or dies on these being easy to spot and copy */
+.tr-lesson-content code {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.08em 0.38em;
+}
+.tr-lesson-content pre {
+  margin: 0.4rem 0 1.1rem;
+  padding: 0.85rem 1rem;
+  background: #07080A;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--signal);
+  border-radius: 0 6px 6px 0;
+  overflow-x: auto;
+  line-height: 1.6;
+}
+.tr-lesson-content pre code {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.8rem;
+  white-space: pre;
+  color: #E8EBF0;
+}
+
 .tr-lesson-content .highlight {
   background: var(--card-bg);
-  border-left: 3px solid #fff;
+  border-left: 3px solid var(--signal);
   padding: 0.75rem 1rem;
   border-radius: 0 0.5rem 0.5rem 0;
   margin: 1rem 0;

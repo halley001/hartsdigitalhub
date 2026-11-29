@@ -5,4 +5,4 @@ Disallow: /api/
 
 # Canonical tags handle the ?chat= deep-link variants; no need to disallow them.
 
-Sitemap: https://hartsdigitalhub.com/sitemap.xml
+Sitemap: https://www.hartsdigitalhub.com/sitemap.xml

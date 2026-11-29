@@ -8,15 +8,15 @@
   <meta property="og:title" content="Sign In | H@rts Digital Hub">
   <meta property="og:description" content="Sign in to your H@rts Digital Hub Training Hub account — no password needed, just your email.">
   <meta property="og:type" content="website">
-  <meta property="og:url" content="https://app.hartsdigitalhub.com/">
+  <meta property="og:url" content="https://learn.hartsdigitalhub.com/login.html">
   <meta property="og:site_name" content="H@rts">
-  <meta property="og:image" content="https://hartsdigitalhub.com/android-chrome-512x512.png">
+  <meta property="og:image" content="https://www.hartsdigitalhub.com/android-chrome-512x512.png">
   <meta property="og:image:width" content="512">
   <meta property="og:image:height" content="512">
   <meta property="og:image:alt" content="H@rts Digital Hub — Training Hub sign in">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://hartsdigitalhub.com/android-chrome-512x512.png">
-  <link rel="canonical" href="https://app.hartsdigitalhub.com/">
+  <meta name="twitter:image" content="https://www.hartsdigitalhub.com/android-chrome-512x512.png">
+  <link rel="canonical" href="https://learn.hartsdigitalhub.com/login.html">
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
 
@@ -70,7 +70,7 @@
       </div>
 
       <p class="cap-text" style="text-align:center;margin-top:1.5rem;">
-        New here? <a href="https://hartsdigitalhub.com/training.html">See what the Git &amp; GitHub course covers &rarr;</a>
+        New here? <a href="https://learn.hartsdigitalhub.com/">See what the Git &amp; GitHub course covers &rarr;</a>
       </p>
     </section>
   </main>
@@ -139,7 +139,7 @@
         body: JSON.stringify({
           email,
           create_user: true,
-          options: { emailRedirectTo: 'https://app.hartsdigitalhub.com/login.html' }
+          options: { emailRedirectTo: 'https://learn.hartsdigitalhub.com/login.html' }
         })
       });
       if (!r.ok) throw new Error('otp request failed');
@@ -155,6 +155,8 @@
   handleMagicLinkCallback();
 </script>
 <script defer src="hub.js"></script>
+<script defer src="/i18n/fr.js"></script>
+<script defer src="/i18n.js"></script>
 <script defer src="site-chrome.js"></script>
 <!-- Vercel Web Analytics (cookieless, no consent banner required) -->
 <script defer src="/_vercel/insights/script.js"></script>

@@ -1,67 +1,67 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://hartsdigitalhub.com/</loc>
+    <loc>https://www.hartsdigitalhub.com/</loc>
     <lastmod>2026-11-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/reviews.html</loc>
+    <loc>https://www.hartsdigitalhub.com/reviews.html</loc>
     <lastmod>2026-11-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/shop.html</loc>
+    <loc>https://shop.hartsdigitalhub.com/</loc>
     <lastmod>2026-11-27</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/insights.html</loc>
+    <loc>https://www.hartsdigitalhub.com/insights.html</loc>
     <lastmod>2026-11-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/insights-chart-harmoniser.html</loc>
+    <loc>https://www.hartsdigitalhub.com/insights-chart-harmoniser.html</loc>
     <lastmod>2026-11-15</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/insights-response-time.html</loc>
+    <loc>https://www.hartsdigitalhub.com/insights-response-time.html</loc>
     <lastmod>2026-09-04</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/insights-connect-existing-systems.html</loc>
+    <loc>https://www.hartsdigitalhub.com/insights-connect-existing-systems.html</loc>
     <lastmod>2026-08-28</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/insights-what-automation-costs.html</loc>
+    <loc>https://www.hartsdigitalhub.com/insights-what-automation-costs.html</loc>
     <lastmod>2026-08-18</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/training.html</loc>
+    <loc>https://learn.hartsdigitalhub.com/</loc>
     <lastmod>2026-08-07</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/privacy-policy.html</loc>
+    <loc>https://www.hartsdigitalhub.com/privacy-policy.html</loc>
     <lastmod>2026-08-22</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://hartsdigitalhub.com/terms.html</loc>
+    <loc>https://www.hartsdigitalhub.com/terms.html</loc>
     <lastmod>2026-08-25</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
@@ -73,7 +73,7 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://app.hartsdigitalhub.com/verify.html</loc>
+    <loc>https://learn.hartsdigitalhub.com/verify.html</loc>
     <lastmod>2026-08-10</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

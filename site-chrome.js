@@ -14,6 +14,11 @@
 (function () {
   'use strict';
 
+  // Labels go through i18n.js when it is loaded (French or English), and
+  // stay English when it is not.
+  var I = window.HartsI18n;
+  function t(s) { return I ? I.t(s) : s; }
+
   var PHONE = '+237 622 341 343';
   var PHONE_E164 = '+237622341343';   // tel: / wa.me form (no spaces)
   var EMAIL = 'support@hartsdigitalhub.com';
@@ -46,20 +51,48 @@
     { label: 'Terms of Service',   href: 'terms.html' }
   ];
 
+  // Pages live on four hosts (see middleware.js). On our real domains, links
+  // go straight to the page's own host; on previews and local tests every link
+  // stays relative so the whole site works from one host. Keep this map in
+  // step with SITES in middleware.js.
+  var MAIN_HOST = 'www.hartsdigitalhub.com';
+  var SITES = [
+    { host: 'app.hartsdigitalhub.com',   root: '/chat.html',     pages: ['/chat.html'] },
+    { host: 'shop.hartsdigitalhub.com',  root: '/shop.html',     pages: ['/shop.html'] },
+    { host: 'learn.hartsdigitalhub.com', root: '/training.html', pages: ['/training.html', '/login.html', '/dashboard.html', '/verify.html'] }
+  ];
+  var host = location.hostname;
+  var onRealDomain = /(^|\.)hartsdigitalhub\.com$/.test(host);
+  var hereHost = host === 'hartsdigitalhub.com' ? MAIN_HOST : host;
+  function href(h) {
+    if (!onRealDomain) return h;
+    var hashAt = h.indexOf('#');
+    var path = hashAt === -1 ? h : h.slice(0, hashAt);
+    var hash = hashAt === -1 ? '' : h.slice(hashAt);
+    if (path === '') path = '/';
+    if (path.charAt(0) !== '/') path = '/' + path;
+    var site = null;
+    SITES.forEach(function (s) { if (s.pages.indexOf(path) !== -1) site = s; });
+    var target = site ? site.host : MAIN_HOST;
+    if (site && path === site.root) path = '/';
+    return (target === hereHost ? '' : 'https://' + target) + path + hash;
+  }
+
   function navHTML(page) {
     var items = NAV.map(function (l) {
       var on = l.key === page;
       return '<li><a class="hub-nav-link' + (on ? ' active' : '') + '"' +
              (on ? ' aria-current="page"' : '') +
-             ' href="' + l.href + '">' + l.label + '</a></li>';
+             ' href="' + href(l.href) + '">' + t(l.label) + '</a></li>';
     }).join('');
     return '' +
       '<div class="hub-nav-inner">' +
-        '<a href="/" class="hub-brand" aria-label="H@rts home"><img src="/assets/logo.png" alt="" width="74" height="20"></a>' +
-        '<button class="hub-nav-toggle" id="hub-nav-toggle" aria-label="Menu" aria-expanded="false">&#9776;</button>' +
+        '<a href="' + href('/') + '" class="hub-brand" aria-label="' + t('H@rts home') + '"><img src="/assets/logo.png" alt="" width="74" height="20"></a>' +
         '<ul class="hub-nav-links">' + items +
-          '<li><a class="hub-cta" href="/#quote">Get a build quote</a></li>' +
+          '<li><a class="hub-cta" href="' + href('/#quote') + '">' + t('Get a build quote') + '</a></li>' +
         '</ul>' +
+        '<div data-locale-switch></div>' +
+        '<button class="hub-nav-toggle" id="hub-nav-toggle" aria-label="' + t('Menu') + '" aria-expanded="false">&#9776;</button>' +
       '</div>';
   }
 
@@ -67,22 +100,22 @@
     var now = new Date().getFullYear();
     var years = now > FOUNDED ? FOUNDED + '–' + now : '' + FOUNDED;
     var links = FOOT_LINKS.map(function (l) {
-      return '<a href="' + l.href + '">' + l.label + '</a>';
+      return '<a href="' + href(l.href) + '">' + t(l.label) + '</a>';
     }).join('');
     return '' +
       '<div>' +
-        '<a href="/" class="hub-brand" aria-label="H@rts home"><img src="/assets/logo.png" alt="" width="96" height="26" style="height:26px"></a>' +
-        '<p style="margin-top:.6rem;max-width:34ch">Web apps and AI chatbots, built to work together: the system your team runs on, and the bot that answers your customers from it. Built in any language, for clients worldwide.</p>' +
+        '<a href="' + href('/') + '" class="hub-brand" aria-label="' + t('H@rts home') + '"><img src="/assets/logo.png" alt="" width="96" height="26" style="height:26px"></a>' +
+        '<p style="margin-top:.6rem;max-width:34ch">' + t('Web apps and AI chatbots, built to work together: the system your team runs on, and the bot that answers your customers from it. Built in any language, for clients worldwide.') + '</p>' +
       '</div>' +
-      '<nav class="hub-footer-links" aria-label="Footer">' + links + '</nav>' +
+      '<nav class="hub-footer-links" aria-label="' + t('Footer') + '">' + links + '</nav>' +
       // Contact block — real, clickable ways to reach a human, not just the form.
       '<address class="hub-footer-contact" style="font-style:normal">' +
         '<a href="mailto:' + EMAIL + '">' + EMAIL + '</a>' +
         '<a href="tel:' + PHONE_E164 + '">' + PHONE + '</a>' +
-        '<a href="https://wa.me/' + PHONE_E164.replace('+', '') + '" target="_blank" rel="noopener">WhatsApp us</a>' +
-        '<span>Virtual office &middot; Clients worldwide &middot; Based in Douala, Cameroon &middot; Meetings by appointment only</span>' +
+        '<a href="https://wa.me/' + PHONE_E164.replace('+', '') + '" target="_blank" rel="noopener">' + t('WhatsApp us') + '</a>' +
+        '<span>' + t('Virtual office &middot; Clients worldwide &middot; Based in Douala, Cameroon &middot; Meetings by appointment only') + '</span>' +
       '</address>' +
-      '<div>&copy; ' + years + ' H@rts &middot; All rights reserved.</div>';
+      '<div>&copy; ' + years + ' H@rts &middot; ' + t('All rights reserved.') + '</div>';
   }
 
   function mount() {
@@ -92,12 +125,19 @@
     if (header) {
       header.className = 'hub-nav';
       header.innerHTML = navHTML(page);
+      if (I) I.mountSwitch(header.querySelector('[data-locale-switch]'));
     }
 
     var footer = document.getElementById('site-footer');
     if (footer) {
       footer.className = 'hub-footer';
       footer.innerHTML = footHTML();
+    }
+    // On a page that is not translated, the body stays lang="en" and
+    // only the chrome is marked as the visitor's language.
+    if (I && I.lang !== 'en' && !I.isFullPage()) {
+      if (header) { header.lang = I.lang; header.appendChild(I.onlyEnglishNote()); }
+      if (footer) footer.lang = I.lang;
     }
 
     // Mobile menu toggle (owned here so every page gets it)

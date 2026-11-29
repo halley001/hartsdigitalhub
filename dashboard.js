@@ -368,7 +368,7 @@ function notifyViaWhatsApp(name, email, phone, country) {
     `*WhatsApp:* ${phone}\n` +
     `*Country:* ${country}\n` +
     `*Time:* ${new Date().toLocaleString('en-GB')}\n\n` +
-    `_Sent from app.hartsdigitalhub.com_`;
+    `_Sent from learn.hartsdigitalhub.com_`;
   window.open(`https://wa.me/237622341343?text=${encodeURIComponent(message)}`, '_blank', 'noopener');
 }
 
@@ -652,7 +652,7 @@ function generateCertificate() {
   ctx.fillStyle = black; ctx.fillRect(10, H - 44, W - 20, 34);
 
   ctx.fillStyle = gold; ctx.font = '12px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText(`Certificate ID: ${certId} · hartsdigitalhub.com/verify`, W / 2, H - 20);
+  ctx.fillText(`Certificate ID: ${certId} · learn.hartsdigitalhub.com/verify`, W / 2, H - 20);
 
   canvas.toBlob(blob => {
     const url = URL.createObjectURL(blob);

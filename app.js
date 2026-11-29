@@ -81,7 +81,14 @@ const I18N = {
   }
 };
 
-let currentLang = localStorage.getItem('lang') || 'en';
+// The assistant starts in the site's language (i18n.js: saved choice, else
+// the browser's), and then follows whatever language the visitor writes in.
+let currentLang = (function () {
+  let saved = null;
+  try { saved = localStorage.getItem('lang'); } catch (e) { /* storage blocked */ }
+  if (saved === 'en' || saved === 'fr') return saved;
+  return (window.HartsI18n && window.HartsI18n.lang === 'fr') ? 'fr' : 'en';
+})();
 let messages = []; // { role: 'user' | 'bot', text: string }
 let leadContext = {}; // accumulates details during lead collection
 let awaitingLeadField = null; // 'name' | 'business' | 'phone' | 'city' | 'package' | 'payment_pref' | null
@@ -740,8 +747,8 @@ const FALLBACK_FAQ = [
   { id: 'training_free', cat: 'training', kw: ['free', 'cost', 'course', 'training', 'gratuit', 'coût', 'cours', 'formation'],
     q: { en: 'Is the training course free?',
          fr: 'La formation est-elle gratuite ?' },
-    a: { en: 'Yes. All seven modules and the certificate are free, with no card and no hidden fee. It lives in the Training Hub at app.hartsdigitalhub.com/login.html.',
-         fr: 'Oui. Les sept modules et le certificat sont gratuits, sans carte bancaire ni frais cachés. Le cours se trouve dans l\'espace de formation, sur app.hartsdigitalhub.com/login.html.' } },
+    a: { en: 'Yes. All seven modules and the certificate are free, with no card and no hidden fee. It lives in the Training Hub at learn.hartsdigitalhub.com/login.html.',
+         fr: 'Oui. Les sept modules et le certificat sont gratuits, sans carte bancaire ni frais cachés. Le cours se trouve dans l\'espace de formation, sur learn.hartsdigitalhub.com/login.html.' } },
 
   { id: 'training_length', cat: 'training', kw: ['modules', 'lessons', 'long', 'pace', 'schedule', 'hours', 'leçons', 'rythme', 'durée'],
     q: { en: 'How long is the course and how is it structured?',
@@ -752,8 +759,8 @@ const FALLBACK_FAQ = [
   { id: 'training_cert', cat: 'training', kw: ['certificate', 'certification', 'diploma', 'verify', 'proof', 'certificat', 'diplôme', 'vérifier', 'preuve'],
     q: { en: 'Do I get a certificate, and can an employer check it?',
          fr: 'Est-ce que je reçois un certificat, et un employeur peut-il le vérifier ?' },
-    a: { en: 'Yes. Complete all seven modules and score at least 70% on the final check, and a certificate is issued with an ID in the form HDH-GIT-XXXXXXXX. To confirm an ID is genuine, message it to us on WhatsApp from app.hartsdigitalhub.com/verify.html and we check it against our records.',
-         fr: 'Oui. Terminez les sept modules avec au moins 70 % au contrôle final, et un certificat est délivré avec un identifiant de la forme HDH-GIT-XXXXXXXX. Pour vérifier un identifiant, envoyez-le-nous sur WhatsApp depuis app.hartsdigitalhub.com/verify.html et nous le comparons à nos registres.' } },
+    a: { en: 'Yes. Complete all seven modules and score at least 70% on the final check, and a certificate is issued with an ID in the form HDH-GIT-XXXXXXXX. To confirm an ID is genuine, message it to us on WhatsApp from learn.hartsdigitalhub.com/verify.html and we check it against our records.',
+         fr: 'Oui. Terminez les sept modules avec au moins 70 % au contrôle final, et un certificat est délivré avec un identifiant de la forme HDH-GIT-XXXXXXXX. Pour vérifier un identifiant, envoyez-le-nous sur WhatsApp depuis learn.hartsdigitalhub.com/verify.html et nous le comparons à nos registres.' } },
 
   { id: 'training_background', cat: 'training', kw: ['background', 'beginner', 'experience', 'qualification', 'coding', 'need', 'requirements', 'niveau', 'débutant', 'expérience', 'prérequis'],
     q: { en: 'What do I need before I start?',
@@ -764,8 +771,8 @@ const FALLBACK_FAQ = [
   { id: 'training_signin', cat: 'training', kw: ['login', 'signin', 'password', 'account', 'register', 'enrol', 'enroll', 'connexion', 'compte', 'inscrire', 'mot'],
     q: { en: 'How do I sign in to the Training Hub?',
          fr: 'Comment se connecter à l\'espace de formation ?' },
-    a: { en: 'With your email address — there is no password to create or forget. You enter your email at app.hartsdigitalhub.com/login.html, we send a sign-in link, and opening it puts you straight into the course.',
-         fr: 'Avec votre adresse e-mail — aucun mot de passe à créer ni à oublier. Vous saisissez votre e-mail sur app.hartsdigitalhub.com/login.html, nous envoyons un lien de connexion, et l\'ouvrir vous amène directement dans le cours.' } }
+    a: { en: 'With your email address — there is no password to create or forget. You enter your email at learn.hartsdigitalhub.com/login.html, we send a sign-in link, and opening it puts you straight into the course.',
+         fr: 'Avec votre adresse e-mail — aucun mot de passe à créer ni à oublier. Vous saisissez votre e-mail sur learn.hartsdigitalhub.com/login.html, nous envoyons un lien de connexion, et l\'ouvrir vous amène directement dans le cours.' } }
 
 ];
 
