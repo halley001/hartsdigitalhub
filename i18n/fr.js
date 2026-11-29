@@ -574,6 +574,8 @@ window.HARTS_I18N.fr = {
     "Les prix sont fixés en dollars américains ; Mobile Money débite le montant en XAF affiché, à {rate} XAF pour un dollar. Les produits masqués restent enregistrés mais n'apparaissent pas dans la boutique. Il n'y a pas de suppression : les commandes passées pointent toujours vers un vrai produit.",
   "Please enter a valid email.": "Saisissez une adresse e-mail valide.",
   "Couldn't send the link. Please try again in a moment.": "Le lien n'a pas pu être envoyé. Réessayez dans un instant.",
+  "Too many sign-in emails. Try again in {n} seconds.": "Trop d'e-mails de connexion. Réessayez dans {n} secondes.",
+  "Too many sign-in emails have been sent for now. Try again later, or use a link already in your inbox.": "Trop d'e-mails de connexion ont été envoyés pour le moment. Réessayez plus tard, ou utilisez un lien déjà reçu.",
   "Ask the person who manages the site to add it to SHOP_ADMIN_EMAILS in Vercel.": "Demandez à la personne qui gère le site de l'ajouter à SHOP_ADMIN_EMAILS dans Vercel.",
   "The product list could not be loaded. Try again in a moment.": "La liste des produits n'a pas pu être chargée. Réessayez dans un instant.",
   "Your sign-in has expired. Sign in again; your changes in this form were not saved.": "Votre connexion a expiré. Reconnectez-vous ; vos modifications dans ce formulaire n'ont pas été enregistrées.",

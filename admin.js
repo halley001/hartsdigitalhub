@@ -131,10 +131,24 @@
       body: JSON.stringify({ email: email, create_user: true, options: { emailRedirectTo: location.origin + location.pathname } })
     })
       .then(function (r) {
-        if (!r.ok) throw new Error('otp ' + r.status);
-        $('adm-sent-email').textContent = email;
-        $('adm-signin-form').hidden = true;
-        $('adm-sent').hidden = false;
+        if (r.ok) {
+          $('adm-sent-email').textContent = email;
+          $('adm-signin-form').hidden = true;
+          $('adm-sent').hidden = false;
+          return;
+        }
+        // Say why Supabase refused, so a rate limit isn't mistaken for an outage.
+        return r.json().catch(function () { return {}; }).then(function (d) {
+          var msg = String(d.msg || d.error_description || d.message || '');
+          if (r.status === 429 || /rate limit|security purposes/i.test(msg)) {
+            var wait = /(\d+)\s*seconds?/i.exec(msg);
+            err.textContent = wait
+              ? t('Too many sign-in emails. Try again in {n} seconds.', { n: wait[1] })
+              : t('Too many sign-in emails have been sent for now. Try again later, or use a link already in your inbox.');
+          } else {
+            err.textContent = t("Couldn't send the link. Please try again in a moment.") + (msg ? ' (' + msg + ')' : '');
+          }
+        });
       })
       .catch(function () { err.textContent = t("Couldn't send the link. Please try again in a moment."); })
       .then(function () { btn.disabled = false; });
