@@ -3,11 +3,13 @@
 // (app.js's rule router and api/chat.js's LLM system prompt) hydrate from,
 // instead of each keeping its own hardcoded copy of packages/pricing/features.
 //
-// No auth — this is the same catalog data already rendered in services.html,
-// just served as JSON. Reads go through Supabase's REST API via api/_supabase.js
+// No auth for reads: this is the same catalog data the site shows, served as
+// JSON. The one exception is ?only=admin (the shop admin page), which needs a
+// signed-in user on SHOP_ADMIN_EMAILS; see handleAdmin below.
+// Everything goes through Supabase's REST API via api/_supabase.js
 // (service_role key, server-side only — never expose it to the client).
 
-import { supabaseConfigured, sbSelectAll } from './_supabase.js';
+import { supabaseConfigured, sbSelectAll, sbWrite, sbUpload, sbUserFromToken } from './_supabase.js';
 import { USD_TO_XAF } from './pay/_lib.js';
 
 // Display currencies for i18n.js. Prices are set in USD; these rates only
@@ -45,7 +47,129 @@ async function displayRates() {
   return body;
 }
 
+// ── Shop admin (admin.html on shop.hartsdigitalhub.com) ─────────────────────
+// GET  /api/services?only=admin                     → every product, hidden ones too
+// POST /api/services?only=admin {action:'save', isNew, product}
+// POST /api/services?only=admin {action:'image', sku, type, data(base64)}
+// The caller sends its Supabase access token as "Authorization: Bearer …"
+// and must be on SHOP_ADMIN_EMAILS (comma-separated, set in Vercel). Lives
+// here rather than in its own file: the Hobby plan's 12-function cap.
+// There is no delete: hiding (active = false) keeps the row, so past
+// payments still point at a real product.
+
+const CATEGORIES = ['laptops', 'accessories', 'storage', 'networking', 'other'];
+const CONDITIONS = ['new', 'refurbished', 'used'];
+const IMAGE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
+const ADMIN_COLS = 'sku,name,category,description,specs,condition,price_usd,stock,image_url,sort_order,active,updated_at';
+
+function adminEmails() {
+  return (process.env.SHOP_ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+}
+
+// → { user } for an admin, or { status, error } to send back.
+async function checkAdmin(req) {
+  const m = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization || '');
+  const user = m ? await sbUserFromToken(m[1]).catch(() => null) : null;
+  if (!user || !user.email) return { status: 401, error: 'Sign in again.' };
+  if (!adminEmails().includes(String(user.email).toLowerCase())) {
+    return { status: 403, error: 'This email is not on the shop admin list.' };
+  }
+  return { user };
+}
+
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// Checks and cleans a product from the admin form. Returns { row } or { error }.
+function cleanProduct(p, isNew) {
+  if (!p || typeof p !== 'object') return { error: 'No product sent.' };
+  const row = {};
+  const sku = str(p.sku, 60).toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{1,59}$/.test(sku)) return { error: 'The SKU must be 2 to 60 lowercase letters, digits or dashes.' };
+  if (isNew) row.sku = sku;
+  row.name = str(p.name, 120);
+  if (row.name.length < 2) return { error: 'Enter a product name.' };
+  row.category = CATEGORIES.includes(p.category) ? p.category : null;
+  if (!row.category) return { error: 'Pick a category.' };
+  row.condition = CONDITIONS.includes(p.condition) ? p.condition : null;
+  if (!row.condition) return { error: 'Pick a condition.' };
+  const price = Math.round(Number(p.price_usd) * 100) / 100;
+  if (!(price > 0 && price <= 100000)) return { error: 'Enter a price in US dollars, above 0.' };
+  row.price_usd = price;
+  const stock = Number(p.stock);
+  if (!Number.isInteger(stock) || stock < 0 || stock > 9999) return { error: 'Stock must be a whole number from 0 to 9999.' };
+  row.stock = stock;
+  row.description = str(p.description, 2000) || null;
+  row.specs = (Array.isArray(p.specs) ? p.specs : [])
+    .map(s => str(s, 120)).filter(Boolean).slice(0, 8);
+  const order = Number(p.sort_order);
+  row.sort_order = Number.isInteger(order) ? Math.max(-9999, Math.min(9999, order)) : 0;
+  row.active = p.active !== false;
+  row.updated_at = new Date().toISOString();
+  return { row, sku };
+}
+
+async function handleAdmin(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (req.method !== 'GET' && req.method !== 'POST') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  if (!supabaseConfigured()) return res.status(500).json({ error: 'Catalog store not configured' });
+  if (!adminEmails().length) return res.status(503).json({ error: 'No shop admins are set up yet (SHOP_ADMIN_EMAILS).' });
+
+  const who = await checkAdmin(req);
+  if (who.error) return res.status(who.status).json({ error: who.error });
+
+  try {
+    if (req.method === 'GET') {
+      const products = await sbSelectAll('products', `select=${ADMIN_COLS}&order=category.asc,sort_order.asc,name.asc`);
+      return res.status(200).json({ email: who.user.email, products, usd_xaf_rate: USD_TO_XAF });
+    }
+
+    const body = req.body || {};
+    if (body.action === 'save') {
+      const isNew = body.isNew === true;
+      const { row, sku, error } = cleanProduct(body.product, isNew);
+      if (error) return res.status(400).json({ error });
+      let saved;
+      try {
+        saved = isNew
+          ? await sbWrite('POST', 'products', `select=${ADMIN_COLS}`, row)
+          : await sbWrite('PATCH', 'products', `sku=eq.${encodeURIComponent(sku)}&select=${ADMIN_COLS}`, row);
+      } catch (e) {
+        if (e.status === 409) return res.status(409).json({ error: 'A product with this SKU already exists. Choose another SKU.' });
+        throw e;
+      }
+      if (!saved.length) return res.status(404).json({ error: 'That product no longer exists.' });
+      return res.status(200).json({ product: saved[0] });
+    }
+
+    if (body.action === 'image') {
+      const sku = str(body.sku, 60).toLowerCase();
+      if (!/^[a-z0-9][a-z0-9-]{1,59}$/.test(sku)) return res.status(400).json({ error: 'Save the product before adding a photo.' });
+      const ext = IMAGE_TYPES[body.type];
+      if (!ext) return res.status(400).json({ error: 'The photo must be a JPEG, PNG or WebP image.' });
+      const bytes = Buffer.from(String(body.data || ''), 'base64');
+      if (!bytes.length) return res.status(400).json({ error: 'The photo was empty.' });
+      if (bytes.length > IMAGE_MAX_BYTES) return res.status(413).json({ error: 'The photo is too large (3 MB at most).' });
+      // A new file name each time, so browsers and the CDN never show an old photo.
+      const url = await sbUpload('product-images', `${sku}/${Date.now()}.${ext}`, bytes, body.type);
+      const saved = await sbWrite('PATCH', 'products', `sku=eq.${encodeURIComponent(sku)}&select=${ADMIN_COLS}`,
+        { image_url: url, updated_at: new Date().toISOString() });
+      if (!saved.length) return res.status(404).json({ error: 'Save the product before adding a photo.' });
+      return res.status(200).json({ product: saved[0] });
+    }
+
+    return res.status(400).json({ error: 'Unknown action' });
+  } catch (err) {
+    console.error('Shop admin error:', err);
+    return res.status(502).json({ error: 'The catalog could not be updated. Try again in a moment.' });
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.query?.only === 'admin') return handleAdmin(req, res);
+
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }

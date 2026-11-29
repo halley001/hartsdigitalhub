@@ -25,7 +25,7 @@ const MAIN_HOST = 'www.hartsdigitalhub.com';
 // is the page shown at '/' on that host.
 const SITES = [
   { host: 'app.hartsdigitalhub.com',   root: '/chat.html',     pages: ['/chat.html'] },
-  { host: 'shop.hartsdigitalhub.com',  root: '/shop.html',     pages: ['/shop.html'] },
+  { host: 'shop.hartsdigitalhub.com',  root: '/shop.html',     pages: ['/shop.html', '/admin.html'] },
   { host: 'learn.hartsdigitalhub.com', root: '/training.html',
     pages: ['/training.html', '/login.html', '/dashboard.html', '/verify.html'] },
 ];
@@ -39,6 +39,7 @@ const ALIASES = {
   '/login': '/login.html',
   '/dashboard': '/dashboard.html',
   '/shop': '/shop.html',
+  '/admin': '/admin.html',
 };
 
 // A page (not an asset or an API call): '/', '/x.html' or an extensionless path.

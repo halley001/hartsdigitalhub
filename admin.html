@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop admin | H@rts</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2">
+  <link rel="shortcut icon" href="/favicon.ico?v=2">
+  <meta name="theme-color" content="#000000">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="hub.css">
+  <link rel="stylesheet" href="shop.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="hub-body" data-page="shop" data-i18n-page>
+<a href="#adm-main" class="skip-link">Skip to content</a>
+<div class="hub-wrap">
+
+  <!-- Header (injected by site-chrome.js) -->
+  <header id="site-header"></header>
+
+  <main id="adm-main">
+    <section class="hub-section shop-section">
+      <div class="hub-section-head">
+        <span class="hub-kicker">Shop admin</span>
+        <h1 class="hub-section-title">Products</h1>
+        <p class="hub-section-sub">Add, edit and hide the laptops and gadgets listed in the shop. Only team members on the admin list can sign in here.</p>
+      </div>
+
+      <!-- Signed out -->
+      <div class="adm-panel" id="adm-signin" hidden>
+        <form class="lead-form adm-signin-form" id="adm-signin-form" novalidate>
+          <div class="lead-field full">
+            <label for="adm-email">Your work email</label>
+            <input id="adm-email" type="email" autocomplete="email" required>
+          </div>
+          <p class="lead-status" id="adm-signin-error" role="alert"></p>
+          <div class="lead-actions">
+            <button class="lead-btn primary" type="submit" id="adm-signin-btn">Email me a sign-in link</button>
+          </div>
+        </form>
+        <div id="adm-sent" hidden>
+          <h2 class="cap-title">Check your email</h2>
+          <p class="cap-text">We sent a sign-in link to <strong id="adm-sent-email"></strong>. Open it on this device to continue.</p>
+        </div>
+      </div>
+
+      <!-- Signed in, not an admin -->
+      <div class="adm-panel" id="adm-denied" hidden>
+        <h2 class="cap-title">This account can't manage the shop</h2>
+        <p class="cap-text" id="adm-denied-text"></p>
+        <div class="hub-hero-actions"><button class="hub-cta ghost" type="button" data-signout>Sign out</button></div>
+      </div>
+
+      <!-- Loading -->
+      <p class="cap-text" id="adm-loading" aria-live="polite">Loading…</p>
+
+      <!-- Signed in as an admin -->
+      <div id="adm-app" hidden>
+        <div class="adm-bar">
+          <p class="adm-who mono"><span>Signed in as</span> <strong id="adm-who"></strong> · <button class="link-btn adm-link" type="button" data-signout>Sign out</button></p>
+          <div class="adm-tools">
+            <input class="adm-search" id="adm-search" type="search" placeholder="Search by name or SKU" aria-label="Search products">
+            <button class="hub-cta" type="button" id="adm-add">+ Add a product</button>
+          </div>
+        </div>
+        <p class="adm-count mono" id="adm-count" aria-live="polite"></p>
+        <div class="adm-list" id="adm-list"></div>
+        <p class="shop-note" id="adm-note"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer (injected by site-chrome.js) -->
+  <footer id="site-footer"></footer>
+
+</div><!-- /hub-wrap -->
+
+<!-- Product editor -->
+<dialog class="shop-dialog adm-dialog" id="adm-dialog" aria-labelledby="adm-form-title">
+  <button class="shop-close" type="button" id="adm-close" aria-label="Close">&times;</button>
+  <form class="lead-form adm-form" id="adm-form" novalidate>
+    <h2 class="sd-name full" id="adm-form-title">Add a product</h2>
+
+    <div class="lead-field full">
+      <label for="f-name">Name</label>
+      <input id="f-name" name="name" type="text" maxlength="120" required placeholder="Lenovo ThinkPad T480, Core i5, 8 GB, 256 GB SSD">
+    </div>
+    <div class="lead-field">
+      <label for="f-sku">SKU (product code)</label>
+      <input id="f-sku" name="sku" type="text" maxlength="60" required pattern="[a-z0-9][a-z0-9-]{1,59}" autocapitalize="off" spellcheck="false">
+      <span class="sd-small" id="f-sku-hint">Lowercase letters, digits and dashes. It can't be changed after saving.</span>
+    </div>
+    <div class="lead-field">
+      <label for="f-category">Category</label>
+      <select id="f-category" name="category">
+        <option value="laptops">Laptops</option>
+        <option value="accessories">Accessories</option>
+        <option value="storage">Storage</option>
+        <option value="networking">Networking</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="lead-field">
+      <label for="f-price">Price (USD)</label>
+      <input id="f-price" name="price_usd" type="number" min="0.01" max="100000" step="0.01" inputmode="decimal" required>
+      <span class="sd-small mono" id="f-xaf"></span>
+    </div>
+    <div class="lead-field">
+      <label for="f-stock">In stock</label>
+      <input id="f-stock" name="stock" type="number" min="0" max="9999" step="1" inputmode="numeric" required>
+    </div>
+    <div class="lead-field">
+      <label for="f-condition">Condition</label>
+      <select id="f-condition" name="condition">
+        <option value="new">New</option>
+        <option value="refurbished">Refurbished</option>
+        <option value="used">Used</option>
+      </select>
+    </div>
+    <div class="lead-field">
+      <label for="f-order">Order in its category</label>
+      <input id="f-order" name="sort_order" type="number" min="-9999" max="9999" step="1" inputmode="numeric">
+      <span class="sd-small">Lower numbers show first.</span>
+    </div>
+    <div class="lead-field full">
+      <label for="f-desc">Description</label>
+      <textarea id="f-desc" name="description" rows="3" maxlength="2000"></textarea>
+    </div>
+    <div class="lead-field full">
+      <label for="f-specs">Key specs, one per line (up to 8)</label>
+      <textarea id="f-specs" name="specs" rows="4" placeholder="Intel Core i5-8350U&#10;8 GB RAM&#10;256 GB SSD"></textarea>
+    </div>
+    <label class="adm-check full"><input type="checkbox" id="f-active" name="active" checked> Show in the shop</label>
+
+    <fieldset class="lead-field full adm-photo">
+      <legend>Photo</legend>
+      <div class="adm-photo-row">
+        <div class="adm-thumb adm-thumb-lg" id="f-photo-preview"></div>
+        <div class="adm-photo-side">
+          <input id="f-photo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+          <button class="hub-cta ghost" type="button" id="f-photo-btn">Choose a photo</button>
+          <p class="sd-small" id="f-photo-note">Save the product first, then add its photo. It is resized to 1600 px before upload.</p>
+        </div>
+      </div>
+    </fieldset>
+
+    <p class="lead-status" id="adm-form-error" role="alert"></p>
+    <div class="lead-actions">
+      <button class="lead-btn primary" type="submit" id="adm-save">Save product</button>
+      <button class="lead-btn" type="button" id="adm-cancel">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script defer src="hub.js"></script>
+<script defer src="/i18n/fr.js"></script>
+<script defer src="/i18n.js"></script>
+<script defer src="site-chrome.js"></script>
+<script defer src="admin.js"></script>
+</body>
+</html>
