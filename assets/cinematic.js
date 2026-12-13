@@ -1000,3 +1000,53 @@
   });
 })();
 
+
+/* Phone menu: opens and closes the nav links panel below 820px. */
+(function () {
+  var nav = document.querySelector('.nav');
+  var toggle = nav && nav.querySelector('.nav-toggle');
+  if (!toggle) return;
+  var links = document.getElementById('nav-links');
+  var wide = window.matchMedia('(min-width: 821px)');
+
+  function setOpen(open, returnFocus) {
+    nav.classList.toggle('menu-open', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (!open && returnFocus) toggle.focus();
+  }
+
+  toggle.addEventListener('click', function () {
+    var open = !nav.classList.contains('menu-open');
+    setOpen(open);
+    if (open) { var first = links.querySelector('a'); if (first) first.focus(); }
+  });
+  links.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('menu-open')) setOpen(false, true);
+  });
+  document.addEventListener('click', function (e) {
+    if (nav.classList.contains('menu-open') && !nav.contains(e.target)) setOpen(false);
+  });
+  var onWide = function () { if (wide.matches) setOpen(false); };
+  if (wide.addEventListener) wide.addEventListener('change', onWide); else wide.addListener(onWide);
+})();
+
+/* Shop links start hidden and appear once the shop lists something, the
+   same check site-chrome.js makes on the other pages (and the same cache). */
+(function () {
+  var links = document.querySelectorAll('[data-shop-link]');
+  if (!links.length) return;
+  function reveal(open) { if (open) links.forEach(function (n) { n.hidden = false; }); }
+  var KEY = 'shop_open', cached = null;
+  try { cached = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (e) { cached = null; }
+  if (cached && Date.now() - cached.at < 10 * 60 * 1000) { reveal(cached.open); return; }
+  if (!window.fetch) return;
+  fetch('/api/services?only=shop_open', { headers: { Accept: 'application/json' } })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (d) {
+      var open = !!(d && d.open);
+      try { sessionStorage.setItem(KEY, JSON.stringify({ at: Date.now(), open: open })); } catch (e) { /* storage blocked */ }
+      reveal(open);
+    })
+    .catch(function () { /* stay hidden */ });
+})();

@@ -99,7 +99,7 @@
 .sd-meta { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .sd-name { font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; line-height: 1.15; letter-spacing: -0.02em; padding-right: 2.5rem; }
 .sd-price { font-family: var(--font-display); font-size: 1.6rem; font-weight: 700; }
-.sd-xaf { font-size: .8rem; color: var(--muted); font-weight: 400; margin-left: .3rem; }
+.sd-local { font-size: .8rem; color: var(--muted); font-weight: 400; margin-left: .3rem; }
 .sd-specs { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
 .sd-specs li { font-size: .86rem; color: #cfd4d8; padding-left: 1.1rem; position: relative; }
 .sd-specs li::before { content: "→"; position: absolute; left: 0; color: var(--signal); }
@@ -107,12 +107,6 @@
 .sd-form { margin-top: .6rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
 .sd-form[hidden] { display: none; }
 .sd-form .lead-field[hidden] { display: none; }
-.sd-phone { display: flex; align-items: stretch; }
-.sd-phone .mono {
-  display: grid; place-items: center; padding: 0 .7rem; font-size: .85rem; color: var(--muted);
-  border: 1px solid var(--border); border-right: 0; border-radius: 10px 0 0 10px; background: #0b0b0b;
-}
-.sd-phone input { flex: 1; min-width: 0; border-radius: 0 10px 10px 0 !important; }
 .sd-method { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; }
 .sd-method legend { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: .4rem; }
 .sd-method label { display: flex; align-items: center; gap: .55rem; font-size: .9rem; color: #cfd4d8; cursor: pointer; text-transform: none; letter-spacing: 0; font-family: var(--font-body); min-height: 32px; }
@@ -154,9 +148,3 @@
 @media (min-width: 761px) and (max-width: 1000px) {
   .shop-grid { grid-template-columns: repeat(2, 1fr); }
 }
-
-/* operator choice: two options side by side */
-.sd-operator { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.sd-operator legend { grid-column: 1 / -1; }
-.sd-operator label { border: 1px solid var(--border); border-radius: 10px; padding: .55rem .75rem; }
-.sd-operator label:has(input:checked) { border-color: var(--signal); background: rgba(79,140,255,0.08); }

@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Shop: Laptops and Computer Gadgets | H@rts</title>
-  <meta name="description" content="Laptops and computer gadgets from H@rts. Pay with MTN Mobile Money or Orange Money, with delivery in Cameroon or pickup in Douala by appointment.">
+  <meta name="description" content="Laptops and computer gadgets from H@rts. Prices in US dollars, pay by card, with delivery in Cameroon or pickup in Douala by appointment.">
   <meta property="og:title" content="Shop: Laptops and Computer Gadgets | H@rts">
-  <meta property="og:description" content="Laptops and computer gadgets. Pay with Mobile Money, delivery in Cameroon or pickup in Douala by appointment.">
+  <meta property="og:description" content="Laptops and computer gadgets. Pay by card in US dollars, delivery in Cameroon or pickup in Douala by appointment.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://shop.hartsdigitalhub.com/">
   <meta property="og:site_name" content="H@rts">
@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="hub.css">
   <link rel="stylesheet" href="shop.css">
 </head>
-<body class="hub-body" data-page="shop" data-i18n-page>
+<body class="hub-body" data-page="shop" data-i18n-page data-priced>
 <a href="#shop-main" class="skip-link">Skip to content</a>
 <div class="hub-wrap">
 
@@ -46,12 +46,12 @@
       <div class="hub-section-head">
         <span class="hub-kicker">Shop</span>
         <h1 class="hub-section-title">Laptops and computer gadgets</h1>
-        <p class="hub-section-sub">Pay with MTN Mobile Money or Orange Money from a Cameroon number. We deliver in Cameroon, or you can collect in Douala by appointment.</p>
+        <p class="hub-section-sub">Prices in US dollars. Pay by card on Stripe's secure checkout. We deliver in Cameroon, or you can collect in Douala by appointment.</p>
       </div>
 
       <ul class="shop-facts" aria-label="How buying works">
-        <li><span class="mono">01</span> Pick an item and enter your Mobile Money number.</li>
-        <li><span class="mono">02</span> Approve the payment prompt on your phone.</li>
+        <li><span class="mono">01</span> Pick an item and tell us where it goes.</li>
+        <li><span class="mono">02</span> Pay by card on Stripe's secure checkout page.</li>
         <li><span class="mono">03</span> We message you on WhatsApp to arrange delivery or pickup.</li>
       </ul>
 
@@ -69,7 +69,7 @@
         <a class="hub-cta" href="https://wa.me/237622341343?text=Hi%2C%20what%20laptops%20or%20gadgets%20do%20you%20have%20in%20stock%3F" target="_blank" rel="noopener">Ask on WhatsApp</a>
       </div>
 
-      <p class="shop-note">Prices are set in US dollars. Mobile Money charges the amount in XAF shown at checkout. Buying from outside Cameroon? <a href="https://wa.me/237622341343" target="_blank" rel="noopener">Message us on WhatsApp</a>.</p>
+      <p class="shop-note">You are charged in US dollars. Your bank may convert the amount and add its own fee. Questions before you buy? <a href="https://wa.me/237622341343" target="_blank" rel="noopener">Message us on WhatsApp</a>.</p>
       <p class="shop-note" data-loc-note hidden></p>
     </section>
   </main>
@@ -88,7 +88,7 @@
     <div class="sd-body">
       <p class="sd-meta mono" id="sd-meta"></p>
       <h2 class="sd-name" id="sd-name"></h2>
-      <p class="sd-price"><span id="sd-usd"></span> <span class="sd-xaf mono" id="sd-xaf"></span></p>
+      <p class="sd-price"><span id="sd-usd"></span> <span class="sd-local mono" id="sd-local"></span></p>
       <p class="cap-text" id="sd-desc"></p>
       <ul class="sd-specs" id="sd-specs"></ul>
 
@@ -98,17 +98,9 @@
           <select id="sd-qty" name="quantity"></select>
         </div>
         <div class="lead-field">
-          <label for="sd-phone">Mobile Money number</label>
-          <div class="sd-phone">
-            <span class="mono" aria-hidden="true">+237</span>
-            <input id="sd-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="6XX XXX XXX" required>
-          </div>
+          <label for="sd-phone">WhatsApp number</label>
+          <input id="sd-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+237 6XX XXX XXX" maxlength="24" required>
         </div>
-        <fieldset class="lead-field full sd-method sd-operator">
-          <legend>Pay with</legend>
-          <label><input type="radio" name="operator" value="mtn" checked> MTN MoMo</label>
-          <label><input type="radio" name="operator" value="orange"> Orange Money</label>
-        </fieldset>
         <div class="lead-field full">
           <label for="sd-buyer">Your name</label>
           <input id="sd-buyer" name="name" type="text" autocomplete="name" maxlength="80" required>
@@ -134,7 +126,7 @@
         </div>
         <p class="lead-status" id="sd-error" role="alert"></p>
         <div class="lead-actions">
-          <button class="lead-btn primary" type="submit" id="sd-pay">Pay with Mobile Money</button>
+          <button class="lead-btn primary" type="submit" id="sd-pay">Pay by card</button>
         </div>
       </form>
     </div>

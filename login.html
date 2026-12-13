@@ -53,8 +53,8 @@
           <form class="tr-form" id="login-form" novalidate>
             <div class="tr-field">
               <label for="login-email">Email address</label>
-              <input type="email" id="login-email" name="email" required placeholder="you@email.com" autocomplete="email">
-              <span class="tr-error" id="login-error"></span>
+              <input type="email" id="login-email" name="email" required placeholder="you@email.com" autocomplete="email" aria-describedby="login-error">
+              <span class="tr-error" id="login-error" role="alert"></span>
             </div>
             <button type="submit" class="tr-btn-primary" style="width:100%;margin-top:0.5rem;" id="login-submit">Email me a sign-in link &rarr;</button>
           </form>
@@ -124,9 +124,12 @@
     const btn = document.getElementById('login-submit');
     const email = emailEl.value.trim();
     errEl.textContent = '';
+    emailEl.removeAttribute('aria-invalid');
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       errEl.textContent = 'Please enter a valid email.';
+      emailEl.setAttribute('aria-invalid', 'true');
+      emailEl.focus();
       return;
     }
 

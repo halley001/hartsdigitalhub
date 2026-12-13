@@ -1,18 +1,18 @@
 /* ============================================================
    H@rts — shop.js
    Lists products from /api/services?only=products and runs a
-   Mobile Money checkout through /api/pay/collect.
+   card checkout in US dollars through /api/pay/collect and
+   Stripe Checkout.
 
    Trust model: the browser sends WHAT is being bought (sku,
    quantity, buyer details), never a price. The status shown
    after paying is only what the server reports, and the server
-   only reports what MTN or Orange told it (webhook or its own
-   check). This page never decides that a payment succeeded.
+   only reports what Stripe's signed webhook told it. This page
+   never decides that a payment succeeded.
 
-   MTN: the buyer approves a prompt on their phone while this
-   page polls. Orange: the server returns Orange's payment_url,
-   this page goes there, and Orange sends the buyer back to
-   /?ref=<reference>, where polling resumes (resumeReturn).
+   Flow: the server returns a checkout.stripe.com URL, this page
+   goes there, and Stripe sends the buyer back to /?ref=<reference>
+   (or with &cancelled=1), where resumeReturn picks it up.
    ============================================================ */
 (function () {
   'use strict';
@@ -23,8 +23,8 @@
   var POLL_LIMIT_MS = 3 * 60 * 1000;
 
   // i18n.js (when loaded) translates labels and supplies the visitor's
-  // display currency. Checkout amounts always stay in XAF: that is what
-  // Mobile Money charges.
+  // display currency. Checkout amounts are always in US dollars: that is
+  // what the card is charged.
   var I = window.HartsI18n;
   function t(s, vars) {
     if (I) return I.t(s, vars);
@@ -40,7 +40,7 @@
   };
   var CONDITION_LABELS = { 'new': 'New', refurbished: 'Refurbished', used: 'Used' };
 
-  var state = { products: [], rate: 600, filter: 'all', current: null, polling: null };
+  var state = { products: [], filter: 'all', current: null, polling: null };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -56,19 +56,14 @@
     if (I) return I.fmtUsd(v);
     return '$' + v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
   }
-  // Same rounding as usdToXaf() in api/pay/_lib.js.
-  function xafOf(amountUsd) { return Math.round(Number(amountUsd) * state.rate); }
-  function xaf(n) { return n.toLocaleString('fr-FR').replace(/ | /g, ' ') + ' XAF'; }
 
   function cat(c) { return t(CATEGORY_LABELS[c] || 'Other'); }
   function cond(c) { return t(CONDITION_LABELS[c] || 'New'); }
 
-  // The line under a USD price: the visitor's currency, approximate, when
-  // it is not USD or XAF; otherwise the XAF that Mobile Money will charge.
+  // The line next to a USD price: the visitor's currency, approximate,
+  // or nothing when that is USD or no rate is known.
   function localLine(amountUsd) {
-    var cur = I ? I.currency : 'USD';
-    var a = (cur !== 'USD' && cur !== 'XAF' && I) ? I.approx(amountUsd) : null;
-    return a || '≈ ' + xaf(xafOf(amountUsd));
+    return (I && I.approx(amountUsd)) || '';
   }
 
   // Only https URLs or site-relative paths are used as image sources.
@@ -88,7 +83,6 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (data) {
         state.products = Array.isArray(data.products) ? data.products : [];
-        if (Number(data.usd_xaf_rate) > 0) state.rate = Number(data.usd_xaf_rate);
         renderFilters();
         render();
         if (!resumeReturn()) openFromHash();
@@ -185,7 +179,8 @@
         var foot = el('div', 'shop-foot');
         var price = el('p', 'shop-price');
         price.appendChild(el('strong', null, usd(p.price_usd)));
-        price.appendChild(el('span', 'mono', localLine(p.price_usd)));
+        var local = localLine(p.price_usd);
+        if (local) price.appendChild(el('span', 'mono', local));
         foot.appendChild(price);
         foot.appendChild(el('p', 'shop-stock mono' + (out ? ' out' : ''),
           out ? t('Out of stock') : (p.stock <= 3 ? t('{n} left', { n: p.stock }) : t('In stock'))));
@@ -225,7 +220,7 @@
       ' · ' + (out ? t('Out of stock') : t('{n} in stock', { n: p.stock }));
     $('sd-name').textContent = p.name;
     $('sd-usd').textContent = usd(p.price_usd);
-    $('sd-xaf').textContent = localLine(p.price_usd);
+    $('sd-local').textContent = localLine(p.price_usd);
     $('sd-desc').textContent = p.description || '';
     $('sd-desc').hidden = !p.description;
 
@@ -268,9 +263,9 @@
     if (!p) return;
     var q = Number($('sd-qty').value) || 1;
     var totalUsd = Math.round(Number(p.price_usd) * q * 100) / 100;
-    var totalXaf = xafOf(totalUsd);
-    $('sd-total').textContent = usd(totalUsd) + ' · ' + xaf(totalXaf);
-    $('sd-pay').textContent = t('Pay {amount} with Mobile Money', { amount: xaf(totalXaf) });
+    var local = localLine(totalUsd);
+    $('sd-total').textContent = usd(totalUsd) + (local ? ' · ' + local : '');
+    $('sd-pay').textContent = t('Pay {amount} by card', { amount: usd(totalUsd) });
   }
 
   function method() {
@@ -286,47 +281,30 @@
       : t('We message you on WhatsApp to set a pickup time in Douala. We have no walk-in shop.');
   }
 
+  // A WhatsApp number with its country code, as digits. A 9-digit number
+  // starting with 6 is taken as Cameroonian. Same rule as the server.
   function normalizePhone(raw) {
-    var d = String(raw || '').replace(/\D/g, '');
-    if (d.length === 12 && d.indexOf('237') === 0) d = d.slice(3);
-    return d.length === 9 ? d : null;
+    var s = String(raw || '').trim();
+    var d = s.replace(/\D/g, '');
+    if (s.indexOf('00') === 0) d = d.slice(2);
+    if (d.length === 9 && d.charAt(0) === '6') d = '237' + d;
+    return d.length >= 8 && d.length <= 15 ? d : null;
   }
 
-  // Same prefixes as detectOperator() in api/pay/_lib.js. Only pre-selects:
-  // the buyer can always pick the other operator.
-  function operatorOf(nine) {
-    if (/^6(7\d|5[0-4]|8[0-4])/.test(nine)) return 'mtn';
-    if (/^6(9\d|5[5-9]|8[5-9])/.test(nine)) return 'orange';
-    return null;
-  }
-
-  function operator() {
-    var r = form.querySelector('input[name="operator"]:checked');
-    return r ? r.value : 'mtn';
-  }
-
-  function onPhoneInput() {
-    var d = String($('sd-phone').value || '').replace(/\D/g, '').replace(/^237(?=\d{9})/, '');
-    if (d.length < 3) return;
-    var op = operatorOf(d);
-    if (!op) return;
-    var r = form.querySelector('input[name="operator"][value="' + op + '"]');
-    if (r && !r.checked) r.checked = true;
-  }
-
-  // An Orange payment leaves this page. What we need to pick it up again
-  // when Orange sends the buyer back is kept for this tab only.
+  // The card payment happens on Stripe's page. What we need to pick the
+  // order up again when Stripe sends the buyer back is kept for this tab.
   var PENDING_KEY = 'shop_pending_payment';
   function savePending(info) { try { sessionStorage.setItem(PENDING_KEY, JSON.stringify(info)); } catch (e) { /* storage blocked */ } }
   function readPending() { try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { return null; } }
   function clearPending() { try { sessionStorage.removeItem(PENDING_KEY); } catch (e) { /* storage blocked */ } }
 
-  function isOrangeUrl(u) {
-    try { var h = new URL(u).hostname; return /(^|\.)(orange\.(com|cm)|orange-money\.com)$/i.test(h) && new URL(u).protocol === 'https:'; }
+  function isStripeCheckout(u) {
+    try { var x = new URL(u); return x.protocol === 'https:' && x.hostname === 'checkout.stripe.com'; }
     catch (e) { return false; }
   }
 
-  // Back from Orange at /?ref=…: show the order's status and poll it.
+  // Back from Stripe at /?ref=…: show the order's status and poll it.
+  // With &cancelled=1 the buyer left the checkout without paying.
   // Returns true when it took over the page.
   function resumeReturn() {
     var params = new URLSearchParams(location.search);
@@ -339,10 +317,18 @@
     var p = info.sku ? state.products.filter(function (x) { return x.sku === info.sku; })[0] : null;
     if (p) openProduct(p); else if (!dialog.open) dialog.showModal();
     state.current = p || null;
-    setState('wait', t('Checking your Orange Money payment'),
-      params.get('cancelled')
-        ? t('Orange Money says the payment was cancelled. We are confirming with Orange; this takes a few seconds.')
-        : t('We are confirming your payment with Orange Money. This takes a few seconds.'),
+
+    if (params.get('cancelled')) {
+      clearPending();
+      setState('fail', t('You left the checkout'),
+        t('The card payment was not completed. You can try again, or message us on WhatsApp.'),
+        ref, [{ label: t('Try again'), onClick: function () { if (state.current) showView('detail'); else closeDialog(); } },
+              { label: t('Message us on WhatsApp'), ghost: true, href: waLink(t('Hi, I have a question about an item in the H@rts shop.')) }]);
+      return true;
+    }
+
+    setState('wait', t('Confirming your payment'),
+      t('We are waiting for Stripe to confirm your card payment. This takes a few seconds.'),
       ref, []);
     startPolling(ref, { name: info.name || (p && p.name), method: info.method });
     return true;
@@ -372,7 +358,7 @@
     var city = $('sd-city').value.trim();
     var address = $('sd-address').value.trim();
 
-    if (!phone) { err.textContent = t('Enter your 9-digit MTN or Orange number, for example 6XX XXX XXX.'); $('sd-phone').focus(); return; }
+    if (!phone) { err.textContent = t('Enter your WhatsApp number with its country code, for example +237 6XX XXX XXX.'); $('sd-phone').focus(); return; }
     if (name.length < 2) { err.textContent = t('Enter your name so we know who the order is for.'); $('sd-buyer').focus(); return; }
     if (m === 'delivery' && (!city || address.length < 5)) {
       err.textContent = t('Enter your city and a delivery address.');
@@ -382,7 +368,7 @@
 
     var btn = $('sd-pay');
     btn.disabled = true;
-    btn.textContent = t('Sending the payment request…');
+    btn.textContent = t('Opening the secure checkout…');
 
     fetch('/api/pay/collect', {
       method: 'POST',
@@ -395,7 +381,6 @@
         delivery_method: m,
         city: m === 'delivery' ? city : '',
         address: m === 'delivery' ? address : '',
-        operator: operator(),
         lang: I && I.lang === 'fr' ? 'fr' : 'en'
       })
     })
@@ -407,18 +392,12 @@
           throw e1;
         }
         var d = res.data;
-        var info = { ref: d.external_reference, sku: p.sku, name: p.name, method: m };
-        if (d.payment_url) {
-          if (!isOrangeUrl(d.payment_url)) throw new Error(t('We could not start the payment.'));
-          savePending(info);
-          setState('wait', t('Taking you to Orange Money'),
-            t('Confirm the payment of {amount} on the Orange Money page. You will come back here afterwards.', { amount: xaf(Number(d.amount_xaf)) }),
-            d.external_reference, []);
-          location.href = d.payment_url;
-          return;
-        }
-        showPending(d);
-        startPolling(d.external_reference, info);
+        if (!isStripeCheckout(d.checkout_url)) throw new Error(t('We could not start the payment.'));
+        savePending({ ref: d.external_reference, sku: p.sku, name: p.name, method: m });
+        setState('wait', t('Taking you to the secure checkout'),
+          t('Pay {amount} by card on Stripe\'s page. You will come back here afterwards.', { amount: usd(Number(d.amount_usd)) }),
+          d.external_reference, []);
+        location.href = d.checkout_url;
       })
       .catch(function (e2) {
         var msg = e2 && e2.message ? e2.message : t('We could not start the payment.');
@@ -459,14 +438,6 @@
     $('sd-state-title').focus();
   }
 
-  function showPending(d) {
-    var how = d.ussd_code ? ' ' + t('If no prompt appears, dial {code} to approve it.', { code: d.ussd_code }) : '';
-    setState('wait', t('Approve the payment on your phone'),
-      t('We sent a request for {amount} to your Mobile Money number. Enter your PIN on your phone to approve it.', { amount: xaf(Number(d.amount_xaf)) }) + how +
-      ' ' + t('Keep this window open while we wait for Mobile Money to confirm.'),
-      d.external_reference, []);
-  }
-
   function stopPolling() {
     if (state.polling) { clearTimeout(state.polling.timer); state.polling = null; }
   }
@@ -494,20 +465,20 @@
             stopPolling();
             setState('ok', t('Payment received'),
               (pickup
-                ? t('Mobile Money reported your payment for {name} as successful. Our team checks every payment and will message you on WhatsApp to arrange a pickup time.', { name: name })
-                : t('Mobile Money reported your payment for {name} as successful. Our team checks every payment and will message you on WhatsApp to arrange delivery.', { name: name })),
+                ? t('Stripe confirmed your card payment for {name}. Our team checks every payment and will message you on WhatsApp to arrange a pickup time.', { name: name })
+                : t('Stripe confirmed your card payment for {name}. Our team checks every payment and will message you on WhatsApp to arrange delivery.', { name: name })),
               ref, [{ label: t('Message us on WhatsApp'), href: waLink(t('Hi, I paid for {name} in the H@rts shop. Reference: {ref}', { name: name, ref: ref })) },
                     { label: t('Back to the shop'), ghost: true, onClick: closeDialog }]);
           } else if (s === 'FAILED') {
             stopPolling();
             setState('fail', t('The payment did not go through'),
-              t('Mobile Money reported this payment as failed or declined. You can try again. If money left your account, message us with the reference below.'),
+              t('Stripe reported this payment as failed, or the checkout expired. You can try again. If money left your account, message us with the reference below.'),
               ref, [{ label: t('Try again'), onClick: retry },
                     { label: t('Message us on WhatsApp'), ghost: true, href: waLink(t('Hi, my H@rts shop payment failed. Reference: {ref}', { ref: ref })) }]);
           } else if (Date.now() - started > POLL_LIMIT_MS) {
             stopPolling();
-            setState('wait', t('Still waiting for Mobile Money'),
-              t('We have not had a confirmation yet. If you approved the payment, there is nothing more to do: our team checks it and messages you on WhatsApp. If you did not approve it, you can try again.'),
+            setState('wait', t('Still waiting for confirmation'),
+              t('We have not had a confirmation from Stripe yet. If you paid, there is nothing more to do: our team checks it and messages you on WhatsApp. If you did not finish paying, you can try again.'),
               ref, [{ label: t('Message us on WhatsApp'), href: waLink(t('Hi, I am waiting on a H@rts shop payment. Reference: {ref}', { ref: ref })) },
                     { label: t('Try again'), ghost: true, onClick: retry }]);
           } else {
@@ -528,12 +499,11 @@
     $('sd-qty').addEventListener('change', updateTotal);
     form.querySelectorAll('input[name="delivery_method"]').forEach(function (r) { r.addEventListener('change', updateMethod); });
     form.addEventListener('submit', submit);
-    $('sd-phone').addEventListener('input', onPhoneInput);
     window.addEventListener('hashchange', openFromHash);
     // Currency changed in the switcher, or rates arrived: redraw prices.
     document.addEventListener('harts:locale', function () {
       if (state.products.length) render();
-      if (state.current) $('sd-xaf').textContent = localLine(state.current.price_usd);
+      if (state.current) { $('sd-local').textContent = localLine(state.current.price_usd); updateTotal(); }
     });
     load();
   }

@@ -32,8 +32,16 @@
     { label: 'Chatbots',       href: '/#chatbots',       key: 'chatbots' },
     { label: 'Work',           href: '/#work',           key: 'work' },
     { label: 'Pricing',        href: '/#pricing',        key: 'pricing' },
-    { label: 'Shop',           href: '/shop.html',       key: 'shop' },
-    { label: 'Build Log',      href: 'insights.html',    key: 'insights' }
+    { label: 'Shop',           href: '/shop.html',       key: 'shop', shop: true },
+    { label: 'Build log',      href: 'insights.html',    key: 'insights' }
+  ];
+
+  // The course pages (learn.hartsdigitalhub.com) get a short menu of their
+  // own: someone learning Git is not shopping for a web app.
+  var COURSE_PAGES = ['training', 'login', 'dashboard', 'verify'];
+  var COURSE_NAV = [
+    { label: 'The course',     href: '/training.html',   key: 'training' },
+    { label: 'My dashboard',   href: '/dashboard.html',  key: 'dashboard' }
   ];
 
   var FOOT_LINKS = [
@@ -42,13 +50,13 @@
     { label: 'Chatbots',           href: '/#chatbots' },
     { label: 'Work',               href: '/#work' },
     { label: 'Pricing',            href: '/#pricing' },
-    { label: 'Shop',               href: '/shop.html' },
-    { label: 'Build Log',          href: 'insights.html' },
-    { label: 'Training',           href: 'training.html' },
+    { label: 'Shop',               href: '/shop.html', shop: true },
+    { label: 'Build log',          href: 'insights.html' },
+    { label: 'Training',         href: 'training.html' },
     { label: 'Get a quote',        href: '/#quote' },
     { label: 'Leave a review',     href: 'reviews.html' },
-    { label: 'Privacy Policy',     href: 'privacy-policy.html' },
-    { label: 'Terms of Service',   href: 'terms.html' }
+    { label: 'Privacy policy',     href: 'privacy-policy.html' },
+    { label: 'Terms',              href: 'terms.html' }
   ];
 
   // Pages live on four hosts (see middleware.js). On our real domains, links
@@ -78,10 +86,18 @@
     return (target === hereHost ? '' : 'https://' + target) + path + hash;
   }
 
+  // Shop links start hidden and appear once the shop lists something
+  // (showShopLinks), so nobody is sent to an empty shop. On the shop page
+  // itself the nav item stays, marked as the current page.
+  function shopAttr(l, page) {
+    return l.shop && page !== 'shop' ? ' data-shop-link hidden' : '';
+  }
+
   function navHTML(page) {
-    var items = NAV.map(function (l) {
+    var course = COURSE_PAGES.indexOf(page) !== -1;
+    var items = (course ? COURSE_NAV : NAV).map(function (l) {
       var on = l.key === page;
-      return '<li><a class="hub-nav-link' + (on ? ' active' : '') + '"' +
+      return '<li' + shopAttr(l, page) + '><a class="hub-nav-link' + (on ? ' active' : '') + '"' +
              (on ? ' aria-current="page"' : '') +
              ' href="' + href(l.href) + '">' + t(l.label) + '</a></li>';
     }).join('');
@@ -89,18 +105,18 @@
       '<div class="hub-nav-inner">' +
         '<a href="' + href('/') + '" class="hub-brand" aria-label="' + t('H@rts home') + '"><img src="/assets/logo.png" alt="" width="74" height="20"></a>' +
         '<ul class="hub-nav-links">' + items +
-          '<li><a class="hub-cta" href="' + href('/#quote') + '">' + t('Get a build quote') + '</a></li>' +
+          (course ? '' : '<li><a class="hub-cta" href="' + href('/#quote') + '">' + t('Get a quote') + '</a></li>') +
         '</ul>' +
         '<div data-locale-switch></div>' +
         '<button class="hub-nav-toggle" id="hub-nav-toggle" aria-label="' + t('Menu') + '" aria-expanded="false">&#9776;</button>' +
       '</div>';
   }
 
-  function footHTML() {
+  function footHTML(page) {
     var now = new Date().getFullYear();
     var years = now > FOUNDED ? FOUNDED + '–' + now : '' + FOUNDED;
     var links = FOOT_LINKS.map(function (l) {
-      return '<a href="' + href(l.href) + '">' + t(l.label) + '</a>';
+      return '<a href="' + href(l.href) + '"' + shopAttr(l, page) + '>' + t(l.label) + '</a>';
     }).join('');
     return '' +
       '<div>' +
@@ -118,6 +134,27 @@
       '<div>&copy; ' + years + ' H@rts &middot; ' + t('All rights reserved.') + '</div>';
   }
 
+  // Ask once per tab (then every 10 minutes) whether the shop lists
+  // anything; on any error the links simply stay hidden.
+  var SHOP_KEY = 'shop_open';
+  function showShopLinks() {
+    var links = document.querySelectorAll('[data-shop-link]');
+    if (!links.length) return;
+    function reveal(open) { if (open) links.forEach(function (n) { n.hidden = false; }); }
+    var cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(SHOP_KEY) || 'null'); } catch (e) { cached = null; }
+    if (cached && Date.now() - cached.at < 10 * 60 * 1000) { reveal(cached.open); return; }
+    if (!window.fetch) return;
+    fetch('/api/services?only=shop_open', { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var open = !!(d && d.open);
+        try { sessionStorage.setItem(SHOP_KEY, JSON.stringify({ at: Date.now(), open: open })); } catch (e) { /* storage blocked */ }
+        reveal(open);
+      })
+      .catch(function () { /* stay hidden */ });
+  }
+
   function mount() {
     var page = (document.body.getAttribute('data-page') || '').toLowerCase();
 
@@ -131,7 +168,7 @@
     var footer = document.getElementById('site-footer');
     if (footer) {
       footer.className = 'hub-footer';
-      footer.innerHTML = footHTML();
+      footer.innerHTML = footHTML(page);
     }
     // On a page that is not translated, the body stays lang="en" and
     // only the chrome is marked as the visitor's language.
@@ -151,6 +188,8 @@
         a.addEventListener('click', function () { header.classList.remove('menu-open'); });
       });
     }
+
+    showShopLinks();
   }
 
   if (document.readyState !== 'loading') mount();

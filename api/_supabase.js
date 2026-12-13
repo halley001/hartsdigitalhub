@@ -4,8 +4,8 @@
 // Underscore-prefixed → Vercel does NOT expose this as a route, but it can be
 // imported.
 //
-// Kept separate from api/pay/_lib.js, which is explicitly scoped to the Mobile Money
-// payment endpoints (money-charging authority) — this file never touches money.
+// Kept separate from api/pay/_lib.js, which is explicitly scoped to the payment
+// endpoints (money-charging authority) — this file never touches money.
 //
 // Required env vars (already configured in Vercel for the leads/payments tables):
 //   SUPABASE_URL

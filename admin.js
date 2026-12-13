@@ -36,7 +36,7 @@
     return n;
   }
 
-  var state = { products: [], rate: 600, editing: null, isNew: false, search: '' };
+  var state = { products: [], editing: null, isNew: false, search: '' };
 
   // ── session ─────────────────────────────────────────────
   function getSession() {
@@ -170,9 +170,8 @@
         return;
       }
       state.products = res.data.products || [];
-      if (Number(res.data.usd_xaf_rate) > 0) state.rate = Number(res.data.usd_xaf_rate);
       $('adm-who').textContent = res.data.email || '';
-      $('adm-note').textContent = t('Prices are set in US dollars; Mobile Money charges the XAF shown, at {rate} XAF to the dollar. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.', { rate: state.rate });
+      $('adm-note').textContent = t('Prices are set and charged in US dollars, by card through Stripe. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.');
       render();
       show('app');
     }).catch(function () {
@@ -186,10 +185,6 @@
     var v = Number(n);
     return '$' + v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
   }
-  function xaf(usdAmount) {
-    return Math.round(Number(usdAmount) * state.rate).toLocaleString('fr-FR').replace(/\s/g, ' ') + ' XAF';
-  }
-
   function thumb(p, cls) {
     var box = el('div', cls);
     if (p && p.image_url) {
@@ -238,7 +233,6 @@
       var nums = el('div', 'adm-row-nums');
       var price = el('p', 'adm-row-price');
       price.appendChild(el('strong', null, usd(p.price_usd)));
-      price.appendChild(el('span', 'mono', xaf(p.price_usd)));
       nums.appendChild(price);
       var stock = Number(p.stock) || 0;
       nums.appendChild(el('p', 'adm-row-stock mono' + (stock ? '' : ' out'), stock ? t('{n} in stock', { n: stock }) : t('Out of stock')));
@@ -282,18 +276,12 @@
     $('f-active').checked = v.active !== false;
     $('adm-form-error').textContent = '';
     skuTouched = !!p;
-    updateXaf();
     updatePhoto();
     if (!dialog.open) dialog.showModal();
     $('f-name').focus();
   }
 
   var skuTouched = false;
-
-  function updateXaf() {
-    var v = Number($('f-price').value);
-    $('f-xaf').textContent = v > 0 ? t('Mobile Money charges {amount}', { amount: xaf(v) }) : '';
-  }
 
   function updatePhoto() {
     var box = $('f-photo-preview');
@@ -436,7 +424,6 @@
     $('adm-cancel').addEventListener('click', closeEditor);
     dialog.addEventListener('click', function (e) { if (e.target === dialog) closeEditor(); });
     form.addEventListener('submit', save);
-    $('f-price').addEventListener('input', updateXaf);
     $('f-name').addEventListener('input', function () { if (state.isNew && !skuTouched) $('f-sku').value = slugify($('f-name').value); });
     $('f-sku').addEventListener('input', function () { skuTouched = true; });
     $('f-photo-btn').addEventListener('click', function () { $('f-photo').click(); });

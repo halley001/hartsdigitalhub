@@ -114,7 +114,48 @@ img{max-width:100%;display:block}
   text-shadow:0 1px 8px rgba(5,5,10,.9);
 }
 .nav-links a:hover{color:var(--text-primary)}
-@media (max-width:820px){.nav-links{display:none}}
+.nav-links a[hidden],.foot-nav a[hidden]{display:none!important}
+
+/* Phone menu: below 820px the links fold into a panel behind a toggle. */
+.nav-toggle{display:none}
+@media (max-width:820px){
+  .nav-links{display:none}
+  .nav-toggle{
+    display:inline-flex;align-items:center;justify-content:center;
+    width:44px;height:44px;margin-right:-8px;padding:0;
+    background:transparent;border:0;color:var(--text-primary);cursor:pointer;
+  }
+  .nav-toggle-bars,.nav-toggle-bars::before,.nav-toggle-bars::after{
+    display:block;width:20px;height:2px;background:currentColor;border-radius:1px;
+    transition:transform .3s var(--ease),background .3s var(--ease);
+  }
+  .nav-toggle-bars{position:relative}
+  .nav-toggle-bars::before,.nav-toggle-bars::after{content:"";position:absolute;left:0}
+  .nav-toggle-bars::before{top:-6px}
+  .nav-toggle-bars::after{top:6px}
+  .nav.menu-open .nav-toggle-bars{background:transparent}
+  .nav.menu-open .nav-toggle-bars::before{transform:translateY(6px) rotate(45deg)}
+  .nav.menu-open .nav-toggle-bars::after{transform:translateY(-6px) rotate(-45deg)}
+  .nav-toggle:focus-visible{outline:2px solid var(--signal);outline-offset:2px;border-radius:4px}
+
+  .nav.menu-open{background:var(--canvas);backdrop-filter:none;border-bottom-color:var(--line)}
+  .nav.menu-open .nav-links{
+    display:flex;flex-direction:column;gap:0;
+    position:absolute;top:100%;left:0;right:0;
+    padding:8px var(--gut) 20px;
+    background:var(--canvas);
+    border-bottom:1px solid var(--line);
+  }
+  .nav.menu-open .nav-links a{
+    display:flex;align-items:center;min-height:48px;
+    font-size:.9rem;color:var(--text-primary);text-shadow:none;
+    border-bottom:1px solid var(--line);
+  }
+  .nav.menu-open .nav-links a:last-child{border-bottom:0}
+}
+@media (max-width:820px) and (prefers-reduced-motion:reduce){
+  .nav-toggle-bars,.nav-toggle-bars::before,.nav-toggle-bars::after{transition:none}
+}
 
 /* ============================================================
    BUTTONS

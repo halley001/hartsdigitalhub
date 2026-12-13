@@ -53,8 +53,8 @@ create index if not exists leads_phone_idx   on public.leads (phone);
 
 -- ── payments ───────────────────────────────────────────────────────────────
 -- Written by api/pay/collect.js, reconciled by api/pay/webhook.js.
--- `amount` is XAF (what MTN or Orange actually charges); `amount_usd` is the billed
--- price we display. Both are kept so the webhook can verify the gateway amount
+-- `amount` is what was charged, in `currency` (USD through Stripe; XAF on old
+-- Mobile Money rows); `amount_usd` is the billed price we display. Both are kept so the webhook can verify the gateway amount
 -- matches what we intended to collect before marking a payment SUCCESSFUL.
 
 create table if not exists public.payments (
@@ -63,12 +63,12 @@ create table if not exists public.payments (
 );
 
 alter table public.payments add column if not exists lead_id            uuid;
-alter table public.payments add column if not exists external_reference text;    -- our UUID, made before calling the operator
-alter table public.payments add column if not exists reference          text;    -- operator's payment id (see payment-providers.sql)
+alter table public.payments add column if not exists external_reference text;    -- our UUID, made before calling the provider
+alter table public.payments add column if not exists reference          text;    -- provider payment id: Stripe Checkout Session (see stripe-payments.sql)
 alter table public.payments add column if not exists package            text;
 alter table public.payments add column if not exists payment_type       text not null default 'setup';
 alter table public.payments add column if not exists add_ons            text;    -- comma-separated add-on keys
-alter table public.payments add column if not exists amount             numeric; -- XAF actually charged
+alter table public.payments add column if not exists amount             numeric; -- amount charged, in `currency`
 alter table public.payments add column if not exists amount_usd         numeric; -- USD price shown to the customer
 alter table public.payments add column if not exists currency           text not null default 'XAF';
 alter table public.payments add column if not exists phone              text;

@@ -3,7 +3,7 @@
 -- WHAT THIS POWERS
 -- shop.html lists these rows (served by /api/services under `products`), and
 -- api/pay/collect.js reads the price and stock from here, server-side, when a
--- buyer starts a Mobile Money payment. The browser never sends a price.
+-- buyer starts a card payment (Stripe, USD). The browser never sends a price.
 --
 -- Services (packages, care plans) stay in `services` (schema.sql). Hardware
 -- lives here because it needs things a service does not: stock, condition,
@@ -29,7 +29,7 @@ alter table public.products add column if not exists category    text;          
 alter table public.products add column if not exists description text;
 alter table public.products add column if not exists specs       jsonb not null default '[]';  -- ["Intel Core i5-8350U", "8 GB RAM", "256 GB SSD"]
 alter table public.products add column if not exists condition   text not null default 'new';  -- 'new' | 'refurbished' | 'used'
-alter table public.products add column if not exists price_usd   numeric;          -- shown in USD; MTN or Orange charges the XAF equivalent
+alter table public.products add column if not exists price_usd   numeric;          -- shown and charged in USD
 alter table public.products add column if not exists stock       int not null default 0;
 alter table public.products add column if not exists image_url   text;             -- https URL or a path like /assets/shop/t480.jpg
 alter table public.products add column if not exists sort_order  int not null default 0;

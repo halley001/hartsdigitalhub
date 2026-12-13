@@ -1,67 +1,11 @@
-// Shared helpers for the Mobile Money payment endpoints (api/pay/*).
+// Shared helpers for the payment endpoints (api/pay/*).
 // Underscore-prefixed → Vercel does NOT expose this as a route, but it can be imported.
 //
-// We take payments directly from the two operators, each in its own module
-// with the same shape (configured, start, status):
-//   _mtn.js     MTN Mobile Money, Collection API (Request to Pay)
-//   _orange.js  Orange Money, Web Payment
-// See those files for their env vars. Shared env vars:
+// The shop takes card payments in US dollars through Stripe Checkout
+// (_stripe.js has its env vars). Shared env vars:
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY  — same as the leads endpoint
-//   USD_XAF_RATE        — USD → XAF rate for charging (default 600)
-//   PAY_CALLBACK_BASE   — where operators call us back (default
-//                         https://www.hartsdigitalhub.com; must match the
-//                         callback host registered with MTN)
 
 import { notifyShopOrderPaid } from '../_notify.js';
-import * as mtn from './_mtn.js';
-import * as orange from './_orange.js';
-
-// --- Operators --------------------------------------------------------------
-
-export const PROVIDERS = { mtn, orange };
-export const getProvider = (key) => PROVIDERS[key] || null;
-
-export const CALLBACK_BASE = (process.env.PAY_CALLBACK_BASE || 'https://www.hartsdigitalhub.com').replace(/\/+$/, '');
-export const callbackUrl = (provider, externalReference) =>
-  `${CALLBACK_BASE}/api/pay/webhook?provider=${provider}&ref=${encodeURIComponent(externalReference)}`;
-
-// Cameroon prefixes (after 237). MTN: 67x, 650–654, 680–684.
-// Orange: 69x, 655–659, 685–689. The buyer's own choice always wins; this
-// only pre-selects and fills in when no choice was sent.
-export function detectOperator(phone237) {
-  const n = String(phone237 || '').replace(/^237/, '');
-  if (/^6(7\d|5[0-4]|8[0-4])/.test(n)) return 'mtn';
-  if (/^6(9\d|5[5-9]|8[5-9])/.test(n)) return 'orange';
-  return null;
-}
-
-// Prices are set in USD (canonical). We DISPLAY USD but CHARGE the XAF equivalent,
-// because Mobile Money in Cameroon is XAF. Rate is env-configurable.
-export const USD_TO_XAF = Number(process.env.USD_XAF_RATE || 600);
-export const usdToXaf = (usd) => Math.round(Number(usd) * USD_TO_XAF);
-
-// Server-authoritative setup fees (USD). The client never sends the price.
-export const SETUP_FEES_USD = {
-  starter: 80,
-  essential: 125,
-  growth: 200,
-  pro: 400,
-  build_only: 300
-};
-
-// One-time add-ons (USD), charged together with the setup fee. Also server-authoritative.
-export const ADDON_PRICES_USD = {
-  logo: 40,
-  full_branding: 130
-};
-
-// Normalize a Cameroon number to the 237XXXXXXXXX (MSISDN) form both operators use.
-export function normalizePhone(raw) {
-  const digits = String(raw || '').replace(/\D/g, '');
-  if (digits.startsWith('237') && digits.length === 12) return digits;
-  if (digits.length === 9) return '237' + digits;
-  return null; // invalid
-}
 
 // --- Supabase (REST) ------------------------------------------------------
 
@@ -131,19 +75,25 @@ export async function fetchProduct(sku) {
   return rows[0] || null;
 }
 
-// Turn the operator's answer for a PENDING payment (normalized by _mtn.js or
-// _orange.js) into our final status and store it. Used by both the webhook and
-// the status check, so the rules live in one place: SUCCESSFUL only when the
-// operator says so AND the amount matches what we asked for. The update only applies while the row is still PENDING, so two
-// callers racing each other finalize once. Returns 'PENDING' | 'SUCCESSFUL' | 'FAILED'.
+// Turn what Stripe's webhook reported for a PENDING payment into our final
+// status and store it. SUCCESSFUL only when Stripe says it is paid AND the
+// amount and currency match what we asked for. The update only applies while
+// the row is still PENDING, so a repeated webhook finalizes once.
+// txn: { status, amount (dollars), currency, operator, operator_reference }.
+// Returns 'PENDING' | 'SUCCESSFUL' | 'FAILED'.
 export async function finalizePayment(record, txn, extra = {}) {
   const trueStatus = (txn.status || '').toUpperCase();
-  const amountOk = Number(txn.amount) === Number(record.amount);
+  const cents = (v) => Math.round(Number(v) * 100);
+  const amountOk = txn.amount != null && cents(txn.amount) === cents(record.amount) &&
+    String(txn.currency || '').toUpperCase() === String(record.currency || '').toUpperCase();
 
   let finalStatus = 'PENDING';
   if (trueStatus === 'SUCCESSFUL' && amountOk) finalStatus = 'SUCCESSFUL';
   else if (trueStatus === 'FAILED' || (trueStatus === 'SUCCESSFUL' && !amountOk)) finalStatus = 'FAILED';
   if (finalStatus === 'PENDING') return finalStatus;
+  if (trueStatus === 'SUCCESSFUL' && !amountOk) {
+    console.error('payment amount mismatch', { ref: record.external_reference, expected: record.amount, got: txn.amount, currency: txn.currency });
+  }
 
   const ref = encodeURIComponent(record.external_reference);
   const updated = await sbUpdateWhere('payments', `external_reference=eq.${ref}&status=eq.PENDING`, {
@@ -153,8 +103,8 @@ export async function finalizePayment(record, txn, extra = {}) {
     paid_at: finalStatus === 'SUCCESSFUL' ? new Date().toISOString() : null,
     ...extra
   });
-  // Empty when another caller (webhook vs status check) finalized it first:
-  // that caller handles stock and the alert, so they happen once.
+  // Empty when a repeat of the same webhook finalized it first: that call
+  // handles stock and the alert, so they happen once.
   const won = Array.isArray(updated) && updated.length > 0;
 
   if (won && finalStatus === 'SUCCESSFUL' && record.payment_type === 'product') {

@@ -101,20 +101,15 @@ let selectedPackage = null;
 // own. Anything that commits to a package (the lead flow) checks this first.
 let packageInferred = false;
 let selectedPayment = null; // 'full' | 'installments'
-let awaitingMomoNumber = false; // true while we wait for the customer's MoMo number to charge the setup fee
-let awaitingAddons = false; // true while we offer optional add-ons before payment
-let selectedAddons = []; // keys of add-ons the client chose (e.g. ['logo'])
-let currentLeadId = null; // Supabase id of the saved lead, so a payment can link back to it
+let currentLeadId = null; // Supabase id of the saved lead
 
-// Server-authoritative setup fees (mirrors api/pay/_lib.js) — used only for display in chat
-// Prices are in USD (canonical). We display USD; MTN or Orange charges the XAF equivalent.
+// Setup fees, in USD — display only in chat; the team bills them.
 // These FALLBACK_* constants are the resilience net for the knowledge-base hydration
 // below (see hydrateCatalogFromKB) — kept permanently, not just during migration, so
 // the chat is always usable even if /api/services is unreachable.
 const FALLBACK_SETUP_FEES_USD = { starter: 80, essential: 125, growth: 200, pro: 400, build_only: 300 };
-const USD_TO_XAF = 600; // display-only estimate for the "≈ XAF" note; server uses env USD_XAF_RATE
 
-// One-time add-ons (mirrors ADDON_PRICES_USD in api/pay/_lib.js) — display only; server recomputes
+// One-time add-ons, in USD — display only
 const FALLBACK_ADDONS = {
   logo: { price: 40, label: { en: 'Logo', fr: 'Logo' } },
   full_branding: { price: 130, label: { en: 'Full branding (logo, colours, business card, templates)', fr: 'Branding complet (logo, couleurs, carte de visite, templates)' } }
@@ -274,7 +269,7 @@ const KB_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 // Reshapes the /api/services response ({items, addons}) into the exact shapes
 // PACKAGES/SETUP_FEES_USD/ADDONS/ENTERPRISE already have, so every consumer
-// (formatPackage, formatEnterpriseService, providePaymentInstructions, etc.)
+// (formatPackage, formatEnterpriseService, etc.)
 // works unchanged regardless of whether the data came from the KB or the fallback.
 function normalizeCatalog(apiResponse) {
   const items = Array.isArray(apiResponse?.items) ? apiResponse.items : [];
@@ -980,8 +975,6 @@ function getBotResponse(rawText, lang = currentLang) {
     messages = [];
     leadContext = {};
     awaitingLeadField = null;
-    awaitingAddons = false;
-    awaitingMomoNumber = false;
     awaitingReviewField = null;
     selectedPackage = null;
     packageInferred = false;
@@ -1018,12 +1011,6 @@ function getBotResponse(rawText, lang = currentLang) {
   // ── Active flows ─────────────────────────────────────────────
   if (currentStage === 'review' || awaitingReviewField) {
     return handleReviewCollection(rawText, lang);
-  }
-  if (awaitingAddons) {
-    return handleAddonSelection(rawText, lang);
-  }
-  if (awaitingMomoNumber) {
-    return handleMomoPayment(rawText, lang);
   }
   if (awaitingLeadField) {
     return handleLeadCollection(rawText, lang);
@@ -1908,228 +1895,10 @@ function handleLeadCollection(rawText, lang) {
   return { text: lang === 'fr' ? 'Pouvez-vous nous communiquer cette information ?' : 'Could you share that with us?' };
 }
 
-// Format an XAF amount with the right thousands separator per language.
-function fmtXAF(n, lang) {
-  return lang === 'fr'
-    ? n.toLocaleString('fr-FR').replace(/[  ,]/g, ' ')
-    : n.toLocaleString('en-US');
-}
-
-// Money formatters: usd() shows the billed USD price; xaf() shows the ≈ XAF charged on MoMo.
+// Money formatter: the USD price shown in chat.
 function usd(n) { return '$' + Number(n).toLocaleString('en-US'); }
-function xaf(n) { return Number(n).toLocaleString('en-US') + ' XAF'; }
 
-function providePaymentInstructions(lang) {
-  const pkg = PACKAGES[selectedPackage] || PACKAGES.growth;
-  const name = pkg.name[lang] || pkg.name.en;
-  const setupFee = SETUP_FEES_USD[selectedPackage] || SETUP_FEES_USD.growth;
-
-  // Offer optional one-time add-ons before charging.
-  selectedAddons = [];
-  awaitingAddons = true;
-
-  const fee = usd(setupFee);
-  const logo = usd(ADDONS.logo.price);
-  const brand = usd(ADDONS.full_branding.price);
-
-  const msg = lang === 'fr'
-    ? `Parfait. Pour démarrer votre ${name}, les frais d'installation sont de ${fee} (une seule fois).\n\nSouhaitez-vous ajouter un extra design ?\n• Logo — ${logo}\n• Branding complet — ${brand}\n\nRépondez « logo », « branding », « les deux », ou « non » pour continuer.`
-    : `Perfect. To start your ${name}, the one-time setup fee is ${fee}.\n\nWant to add a design extra?\n• Logo — ${logo}\n• Full branding — ${brand}\n\nReply "logo", "branding", "both", or "no" to continue.`;
-
-  return { text: msg };
-}
-
-// Handles the reply while we're offering optional add-ons.
-function handleAddonSelection(rawText, lang) {
-  const lower = rawText.trim().toLowerCase();
-
-  // Escape straight to the team
-  if (/(whatsapp|team|équipe|equipe|conseiller|humain|human)/i.test(lower)) {
-    awaitingAddons = false;
-    currentStage = 'payment';
-    return doHandoff(lang, true);
-  }
-
-  const wantsBoth = /(both|les deux|deux|tout|tous)/i.test(lower);
-  const wantsLogo = wantsBoth || /\blogos?\b/i.test(lower);
-  const wantsBrand = wantsBoth || /(brand|branding|identit)/i.test(lower);
-  const skip = /^(no|non|nope|skip|aucun|rien|pas|continue|continuer)\b/i.test(lower) || /(no thanks|non merci|just the|juste)/i.test(lower);
-
-  if (!wantsLogo && !wantsBrand && !skip) {
-    return {
-      text: lang === 'fr'
-        ? 'Dites-nous simplement « logo », « branding », « les deux », ou « non » pour continuer.'
-        : 'Just reply "logo", "branding", "both", or "no" to continue.'
-    };
-  }
-
-  selectedAddons = [];
-  if (wantsLogo) selectedAddons.push('logo');
-  if (wantsBrand) selectedAddons.push('full_branding');
-
-  awaitingAddons = false;
-  awaitingMomoNumber = true;
-  return { text: buildPaymentPrompt(lang) };
-}
-
-// Builds the "here's your total, send your MoMo number" message (setup + any add-ons).
-function buildPaymentPrompt(lang) {
-  const setupFee = SETUP_FEES_USD[selectedPackage] || SETUP_FEES_USD.growth;
-  const addonTotal = selectedAddons.reduce((s, k) => s + (ADDONS[k]?.price || 0), 0);
-  const total = setupFee + addonTotal;
-  const xafApprox = xaf(total * USD_TO_XAF); // MoMo prompt is in XAF, so show the equivalent
-
-  let breakdown;
-  if (selectedAddons.length) {
-    const addonList = selectedAddons
-      .map(k => `• ${ADDONS[k].label[lang] || ADDONS[k].label.en} — ${usd(ADDONS[k].price)}`)
-      .join('\n');
-    breakdown = lang === 'fr'
-      ? `Total à régler : ${usd(total)} (≈ ${xafApprox})\n• Installation — ${usd(setupFee)}\n${addonList}`
-      : `Total to pay: ${usd(total)} (≈ ${xafApprox})\n• Setup — ${usd(setupFee)}\n${addonList}`;
-  } else {
-    breakdown = lang === 'fr'
-      ? `Total à régler : ${usd(total)} (≈ ${xafApprox}) pour l'installation.`
-      : `Total to pay: ${usd(total)} (≈ ${xafApprox}) for setup.`;
-  }
-
-  return lang === 'fr'
-    ? `${breakdown}\n\nEnvoyez votre numéro MoMo (MTN ou Orange, ex : 6XX XXX XXX) et nous lançons le paiement — vous validez le montant en XAF avec votre code secret. Ou tapez « WhatsApp » pour l'équipe.`
-    : `${breakdown}\n\nSend your MoMo number (MTN or Orange, e.g. 6XX XXX XXX) and we'll start the payment — you approve the XAF amount with your secret code. Or type "WhatsApp" for the team.`;
-}
-
-// Handles the customer's reply while we're waiting for a MoMo number to charge the setup fee.
-function handleMomoPayment(rawText, lang) {
-  const trimmed = rawText.trim();
-  const lower = trimmed.toLowerCase();
-
-  // Escape hatches
-  if (/(whatsapp|team|équipe|equipe|conseiller|humain|human)/i.test(lower)) {
-    awaitingMomoNumber = false;
-    currentStage = 'payment';
-    return doHandoff(lang, true);
-  }
-  if (/(paid|payé|paye|déjà|deja|already|manual|\*126)/i.test(lower)) {
-    awaitingMomoNumber = false;
-    currentStage = 'review';
-    setTimeout(() => promptForReview(lang), 900);
-    return {
-      text: lang === 'fr'
-        ? 'Merci ! Dès réception nous confirmons et démarrons votre projet. '
-        : 'Thank you! As soon as we receive it we\'ll confirm and start your project. '
-    };
-  }
-
-  // Otherwise treat the message as a phone number
-  const digits = trimmed.replace(/\D/g, '');
-  if (digits.length < 9) {
-    return {
-      text: lang === 'fr'
-        ? 'Il me faut un numéro MoMo valide (ex : 6XX XXX XXX). Ou tapez « WhatsApp » pour passer par l\'équipe.'
-        : 'We need a valid MoMo number (e.g. 6XX XXX XXX). Or type "WhatsApp" to go through the team.'
-    };
-  }
-
-  awaitingMomoNumber = false;
-  initiatePayment(selectedPackage, trimmed, lang); // async — updates the chat as it progresses
-  return {
-    text: lang === 'fr'
-      ? 'Nous lançons le paiement Mobile Money…'
-      : 'Starting your Mobile Money payment…'
-  };
-}
-
-// Calls our serverless endpoint to start an MTN or Orange payment, then polls for the result.
-async function initiatePayment(pkg, phone, lang) {
-  try {
-    const res = await fetch('/api/pay/collect', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ package: pkg, phone, lead_id: currentLeadId, add_ons: selectedAddons })
-    });
-    const data = await res.json().catch(() => ({}));
-
-    if (!res.ok || !data.external_reference) {
-      throw new Error(data.error || 'init failed');
-    }
-
-    // Orange Money: the payment is confirmed on Orange's own page. Open it in
-    // a new tab so the chat (and its polling) stays here.
-    if (data.payment_url && /^https:\/\/([a-z0-9-]+\.)*(orange\.(com|cm)|orange-money\.com)\//i.test(data.payment_url)) {
-      window.open(data.payment_url, '_blank', 'noopener');
-      addMessage('bot', lang === 'fr'
-        ? `Nous avons ouvert la page Orange Money pour ${xaf(data.amount_xaf)} (${usd(data.amount_usd)}) dans un nouvel onglet. Confirmez-y le paiement, puis revenez ici.`
-        : `We opened the Orange Money page for ${xaf(data.amount_xaf)} (${usd(data.amount_usd)}) in a new tab. Confirm the payment there, then come back here.`);
-      pollPaymentStatus(data.external_reference, lang, 0);
-      return;
-    }
-
-    addMessage('bot', lang === 'fr'
-      ? `Une demande de paiement de ${xaf(data.amount_xaf)} (${usd(data.amount_usd)}) a été envoyée à votre téléphone. Ouvrez la notification Mobile Money et validez avec votre code secret.`
-      : `A payment request for ${xaf(data.amount_xaf)} (${usd(data.amount_usd)}) has been sent to your phone. Open the Mobile Money prompt and approve it with your secret code.`);
-
-    pollPaymentStatus(data.external_reference, lang, 0);
-  } catch (e) {
-    console.error('initiatePayment failed:', e);
-    awaitingMomoNumber = false;
-    currentStage = 'payment';
-    addMessage('bot', lang === 'fr'
-      ? 'Nous n\'avons pas pu lancer le paiement automatique. Pas de souci — tapez « WhatsApp » et l\'équipe finalise le paiement avec vous.'
-      : 'We couldn\'t start the automatic payment. No worries — type "WhatsApp" and the team will complete the payment with you.');
-  }
-}
-
-// Polls /api/pay/collect (GET) until the payment clears, fails, or times out.
-async function pollPaymentStatus(ref, lang, attempt) {
-  const MAX_ATTEMPTS = 24; // ~2 minutes at 5s intervals
-  const INTERVAL_MS = 5000;
-
-  try {
-    const res = await fetch(`/api/pay/collect?ref=${encodeURIComponent(ref)}`);
-    const data = await res.json().catch(() => ({}));
-    const status = (data.status || 'PENDING').toUpperCase();
-
-    if (status === 'SUCCESSFUL') {
-      const pkgName = (PACKAGES[selectedPackage]?.name[lang]) || 'your package';
-      addMessage('bot', lang === 'fr'
-        ? `Paiement reçu ! Vos frais d'installation pour le ${pkgName} sont confirmés. Bienvenue chez Harts — on démarre votre projet. `
-        : `Payment received! Your setup fee for ${pkgName} is confirmed. Welcome to Harts — we're starting your project. `);
-      currentStage = 'review';
-      setTimeout(() => {
-        const handoff = doHandoff(lang, true);
-        addMessage('bot', handoff.text);
-        setTimeout(() => promptForReview(lang), 1200);
-      }, 900);
-      return;
-    }
-
-    if (status === 'FAILED') {
-      awaitingMomoNumber = true;
-      addMessage('bot', lang === 'fr'
-        ? 'Le paiement n\'a pas abouti (annulé ou expiré). Renvoyez votre numéro MoMo pour réessayer, ou tapez « WhatsApp » pour l\'équipe.'
-        : 'The payment didn\'t go through (cancelled or timed out). Send your MoMo number again to retry, or type "WhatsApp" for the team.');
-      return;
-    }
-
-    // Still pending
-    if (attempt < MAX_ATTEMPTS) {
-      setTimeout(() => pollPaymentStatus(ref, lang, attempt + 1), INTERVAL_MS);
-    } else {
-      awaitingMomoNumber = true;
-      addMessage('bot', lang === 'fr'
-        ? 'Nous n\'avons pas encore vu la confirmation. Si vous avez validé, elle arrivera bientôt. Sinon, renvoyez votre numéro pour réessayer ou tapez « WhatsApp ».'
-        : 'We haven\'t seen the confirmation yet. If you approved it, it should arrive shortly. Otherwise, resend your number to retry or type "WhatsApp".');
-    }
-  } catch (e) {
-    console.error('pollPaymentStatus failed:', e);
-    awaitingMomoNumber = true;
-    addMessage('bot', lang === 'fr'
-      ? 'Problème de connexion en vérifiant le paiement. Tapez « WhatsApp » pour finaliser avec l\'équipe.'
-      : 'Connection issue while checking the payment. Type "WhatsApp" to finish with the team.');
-  }
-}
-
-// Shared review prompt (used after a confirmed payment or manual "paid").
+// Shared review prompt.
 function promptForReview(lang) {
   const summary = generateConversationSummary(lang);
   addMessage('bot', lang === 'fr'
@@ -2453,9 +2222,6 @@ function doHandoff(lang, withDetails = false) {
 
   leadContext = {};
   awaitingLeadField = null;
-  awaitingAddons = false;
-  awaitingMomoNumber = false;
-  selectedAddons = [];
 
   // `action` is what stops sendMessage's LLM gate from discarding this. Without
   // it, the confirmation at the end of a completed lead flow was replaced by a
@@ -2666,7 +2432,7 @@ function sendMessage() {
     //   !reply.packageHTML && !reply.multiPackage && !reply.action &&
     //   !reply.isHTML && !reply.faq && …
     const useLLM = reply.fallback === true &&
-                   !awaitingLeadField && !awaitingAddons && !awaitingMomoNumber &&
+                   !awaitingLeadField &&
                    currentStage !== 'review' && currentStage !== 'payment' && currentStage !== 'handoff';
 
     if (useLLM) {

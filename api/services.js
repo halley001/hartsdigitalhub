@@ -10,12 +10,10 @@
 // (service_role key, server-side only — never expose it to the client).
 
 import { supabaseConfigured, sbSelectAll, sbWrite, sbUpload, sbUserFromToken } from './_supabase.js';
-import { USD_TO_XAF } from './pay/_lib.js';
 
 // Display currencies for i18n.js. Prices are set in USD; these rates only
 // draw an "≈ local" figure next to them. Nothing is ever charged at them:
-// Mobile Money checkout uses USD_TO_XAF, which also overrides XAF here so
-// the two never disagree.
+// the shop charges in US dollars.
 const DISPLAY_CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'XAF', 'XOF', 'NGN', 'GHS', 'KES', 'ZAR',
   'MAD', 'EGP', 'AED', 'INR', 'CNY', 'JPY', 'AUD', 'CHF', 'BRL'];
 const RATES_SOURCE = 'https://open.er-api.com/v6/latest/USD'; // free, no key, updated daily
@@ -34,11 +32,9 @@ async function displayRates() {
     if (v > 0) rates[c] = v;
   }
   rates.USD = 1;
-  rates.XAF = USD_TO_XAF;
   const body = {
     base: 'USD',
     rates,
-    usd_xaf_rate: USD_TO_XAF,
     updated: d.time_last_update_unix ? new Date(d.time_last_update_unix * 1000).toISOString() : null,
     source: 'ExchangeRate-API',            // the feed's terms ask for this credit
     source_url: 'https://www.exchangerate-api.com',
@@ -123,7 +119,7 @@ async function handleAdmin(req, res) {
   try {
     if (req.method === 'GET') {
       const products = await sbSelectAll('products', `select=${ADMIN_COLS}&order=category.asc,sort_order.asc,name.asc`);
-      return res.status(200).json({ email: who.user.email, products, usd_xaf_rate: USD_TO_XAF });
+      return res.status(200).json({ email: who.user.email, products });
     }
 
     const body = req.body || {};
@@ -176,7 +172,7 @@ export default async function handler(req, res) {
 
   // GET /api/services?only=rates. Rides on this endpoint (no new function:
   // the Hobby plan's 12-function cap). Needs no Supabase. If the feed is
-  // down, the page still gets XAF and shows every other currency as USD.
+  // down, the page shows USD only.
   if (req.query?.only === 'rates') {
     try {
       const body = await displayRates();
@@ -185,7 +181,7 @@ export default async function handler(req, res) {
     } catch (err) {
       console.warn('Display rates unavailable:', err.message);
       res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
-      return res.status(200).json({ base: 'USD', rates: { USD: 1, XAF: USD_TO_XAF }, usd_xaf_rate: USD_TO_XAF, updated: null, source: null, source_url: null });
+      return res.status(200).json({ base: 'USD', rates: { USD: 1 }, updated: null, source: null, source_url: null });
     }
   }
 
@@ -213,7 +209,15 @@ export default async function handler(req, res) {
       const products = await sbSelectAll('products',
         `select=${cols}&active=eq.true&price_usd=gt.0&order=category.asc,sort_order.asc`);
       res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
-      return res.status(200).json({ products, usd_xaf_rate: USD_TO_XAF, generatedAt: new Date().toISOString() });
+      return res.status(200).json({ products, generatedAt: new Date().toISOString() });
+    }
+
+    // GET /api/services?only=shop_open → { open }: whether the shop lists
+    // anything, so site-chrome.js shows the Shop link only when it does.
+    if (req.query?.only === 'shop_open') {
+      const rows = await sbSelectAll('products', 'select=sku&active=eq.true&price_usd=gt.0&limit=1');
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300, stale-while-revalidate=3600');
+      return res.status(200).json({ open: rows.length > 0 });
     }
 
     const [items, addons, faqs] = await Promise.all([

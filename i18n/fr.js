@@ -21,6 +21,8 @@ window.HARTS_I18N.fr = {
   "Build log": "Journal",
   "Home": "Accueil",
   "Training": "Formation",
+  "The course": "Le cours",
+  "My dashboard": "Mon tableau de bord",
   "Get a quote": "Demander un devis",
   "Get a build quote": "Demander un devis",
   "Leave a review": "Laisser un avis",
@@ -48,8 +50,6 @@ window.HARTS_I18N.fr = {
     "Les prix sont fixés en dollars américains. Les autres devises sont indicatives.",
   "Amounts in {cur} are approximate: converted from US dollars at the exchange rate of {date}, for reference only. You are never charged in {cur}.":
     "Les montants en {cur} sont approximatifs : convertis depuis le dollar américain au taux de change du {date}, à titre indicatif. Vous n'êtes jamais facturé en {cur}.",
-  "Amounts in XAF use our rate of {rate} XAF to the US dollar, the rate Mobile Money checkout charges at.":
-    "Les montants en XAF utilisent notre taux de {rate} XAF pour un dollar américain, celui appliqué au paiement Mobile Money.",
   "Rates:": "Taux :",
   "/ month": "/ mois",
   "This page is only available in English.": "Cette page n'est disponible qu'en anglais.",
@@ -225,6 +225,22 @@ window.HARTS_I18N.fr = {
   "A public site listing the dogs available for adoption, explaining how adoption works, and an online application that goes straight to the rescue team.":
     "Un site public qui présente les chiens à adopter, explique le déroulement de l'adoption, et propose un formulaire en ligne qui arrive directement à l'équipe du refuge.",
   "Visit the site →": "Visiter le site →",
+  "The Hope Consultancy homepage: a Book on WhatsApp button and the travel services they offer":
+    "La page d'accueil de Hope Consultancy : un bouton pour réserver sur WhatsApp et les services de voyage proposés",
+  "Travel agency · Bilingual website": "Agence de voyage · Site bilingue",
+  "A travel and visa agency with offices in Buea, Douala and Yaoundé.":
+    "Une agence de voyage et de visas avec des bureaux à Buea, Douala et Yaoundé.",
+  "An English and French site for flights, car rental, hotels, visa and scholarship help. A booking form opens WhatsApp with the request ready to send, so nothing is stored on the website.":
+    "Un site en anglais et en français pour les billets d'avion, la location de voitures, les hôtels, l'aide aux visas et aux bourses. Un formulaire de réservation ouvre WhatsApp avec la demande prête à envoyer, donc rien n'est enregistré sur le site.",
+  "The 3D shirt designer: a black T-shirt with the H@rts logo, a colour picker and an upload button":
+    "Le créateur de t-shirts en 3D : un t-shirt noir avec le logo H@rts, un sélecteur de couleur et un bouton d'import",
+  "Custom printing · 3D web app": "Impression personnalisée · Application web 3D",
+  "3D Shirt Designer": "Créateur de t-shirts 3D",
+  "People who want to see their own design on a shirt before it is printed.":
+    "Ceux qui veulent voir leur propre design sur un t-shirt avant l'impression.",
+  "A browser tool that shows the shirt in 3D. Pick its colour, upload an image as a logo or a full print, and download the design.":
+    "Un outil dans le navigateur qui montre le t-shirt en 3D. Choisissez sa couleur, importez une image en logo ou en impression complète, et téléchargez le design.",
+  "Try it →": "L'essayer →",
   "Worked with us? <a href=\"reviews.html\">Leave a review →</a>": "Vous avez travaillé avec nous ? <a href=\"reviews.html\">Laissez un avis →</a>",
 
   "06 · Pricing": "06 · Tarifs",
@@ -354,28 +370,57 @@ window.HARTS_I18N.fr = {
 
   /* ── Shop (shop.html, shop.js) ── */
   "Shop: Laptops and Computer Gadgets | H@rts": "Boutique : ordinateurs portables et accessoires | H@rts",
-  "Laptops and computer gadgets from H@rts. Pay with MTN Mobile Money or Orange Money, with delivery in Cameroon or pickup in Douala by appointment.":
-    "Ordinateurs portables et accessoires informatiques chez H@rts. Payez par MTN Mobile Money ou Orange Money, avec livraison au Cameroun ou retrait à Douala sur rendez-vous.",
-  "Laptops and computer gadgets. Pay with Mobile Money, delivery in Cameroon or pickup in Douala by appointment.":
-    "Ordinateurs portables et accessoires informatiques. Paiement par Mobile Money, livraison au Cameroun ou retrait à Douala sur rendez-vous.",
   "Laptops and computer gadgets": "Ordinateurs portables et accessoires",
-  "Pay with MTN Mobile Money or Orange Money from a Cameroon number. We deliver in Cameroon, or you can collect in Douala by appointment.":
-    "Payez par MTN Mobile Money ou Orange Money depuis un numéro camerounais. Nous livrons au Cameroun, ou vous pouvez retirer votre article à Douala sur rendez-vous.",
   "How buying works": "Comment acheter",
-  "<span class=\"mono\">01</span> Pick an item and enter your Mobile Money number.": "<span class=\"mono\">01</span> Choisissez un article et saisissez votre numéro Mobile Money.",
-  "<span class=\"mono\">02</span> Approve the payment prompt on your phone.": "<span class=\"mono\">02</span> Validez la demande de paiement sur votre téléphone.",
   "<span class=\"mono\">03</span> We message you on WhatsApp to arrange delivery or pickup.": "<span class=\"mono\">03</span> Nous vous écrivons sur WhatsApp pour organiser la livraison ou le retrait.",
   "Filter by category": "Filtrer par catégorie",
   "Nothing listed right now": "Aucun article pour le moment",
   "Message us on WhatsApp and we will tell you what we have in stock.": "Écrivez-nous sur WhatsApp et nous vous dirons ce que nous avons en stock.",
   "Ask on WhatsApp": "Demander sur WhatsApp",
-  "Prices are set in US dollars. Mobile Money charges the amount in XAF shown at checkout. Buying from outside Cameroon? <a href=\"https://wa.me/237622341343\" target=\"_blank\" rel=\"noopener\">Message us on WhatsApp</a>.":
-    "Les prix sont fixés en dollars américains. Mobile Money débite le montant en XAF affiché au paiement. Vous achetez depuis l'étranger ? <a href=\"https://wa.me/237622341343\" target=\"_blank\" rel=\"noopener\">Écrivez-nous sur WhatsApp</a>.",
   "Close": "Fermer",
   "Quantity": "Quantité",
-  "Mobile Money number": "Numéro Mobile Money",
   "Your name": "Votre nom",
   "How you get it": "Mode de réception",
+  "Laptops and computer gadgets from H@rts. Prices in US dollars, pay by card, with delivery in Cameroon or pickup in Douala by appointment.":
+    "Ordinateurs portables et accessoires informatiques chez H@rts. Prix en dollars américains, paiement par carte, avec livraison au Cameroun ou retrait à Douala sur rendez-vous.",
+  "Laptops and computer gadgets. Pay by card in US dollars, delivery in Cameroon or pickup in Douala by appointment.":
+    "Ordinateurs portables et accessoires informatiques. Paiement par carte en dollars américains, livraison au Cameroun ou retrait à Douala sur rendez-vous.",
+  "Prices in US dollars. Pay by card on Stripe's secure checkout. We deliver in Cameroon, or you can collect in Douala by appointment.":
+    "Prix en dollars américains. Payez par carte sur la page de paiement sécurisée de Stripe. Nous livrons au Cameroun, ou vous pouvez retirer votre article à Douala sur rendez-vous.",
+  "<span class=\"mono\">01</span> Pick an item and tell us where it goes.": "<span class=\"mono\">01</span> Choisissez un article et dites-nous où le livrer.",
+  "<span class=\"mono\">02</span> Pay by card on Stripe's secure checkout page.": "<span class=\"mono\">02</span> Payez par carte sur la page de paiement sécurisée de Stripe.",
+  "You are charged in US dollars. Your bank may convert the amount and add its own fee. Questions before you buy? <a href=\"https://wa.me/237622341343\" target=\"_blank\" rel=\"noopener\">Message us on WhatsApp</a>.":
+    "Le paiement est débité en dollars américains. Votre banque peut convertir le montant et ajouter ses propres frais. Une question avant d'acheter ? <a href=\"https://wa.me/237622341343\" target=\"_blank\" rel=\"noopener\">Écrivez-nous sur WhatsApp</a>.",
+  "WhatsApp number": "Numéro WhatsApp",
+  "Pay by card": "Payer par carte",
+  "Pay {amount} by card": "Payer {amount} par carte",
+  "Card payments are not available yet. Message us on WhatsApp to order.":
+    "Le paiement par carte n'est pas encore disponible. Écrivez-nous sur WhatsApp pour commander.",
+  "Enter your WhatsApp number with its country code": "Saisissez votre numéro WhatsApp avec l'indicatif du pays",
+  "Enter your WhatsApp number with its country code, for example +237 6XX XXX XXX.":
+    "Saisissez votre numéro WhatsApp avec l'indicatif du pays, par exemple +237 6XX XXX XXX.",
+  "Opening the secure checkout…": "Ouverture du paiement sécurisé…",
+  "Taking you to the secure checkout": "Redirection vers le paiement sécurisé",
+  "Pay {amount} by card on Stripe's page. You will come back here afterwards.":
+    "Payez {amount} par carte sur la page de Stripe. Vous reviendrez ici ensuite.",
+  "You left the checkout": "Vous avez quitté le paiement",
+  "The card payment was not completed. You can try again, or message us on WhatsApp.":
+    "Le paiement par carte n'a pas été effectué. Vous pouvez réessayer, ou nous écrire sur WhatsApp.",
+  "Hi, I have a question about an item in the H@rts shop.": "Bonjour, j'ai une question sur un article de la boutique H@rts.",
+  "Confirming your payment": "Confirmation de votre paiement",
+  "We are waiting for Stripe to confirm your card payment. This takes a few seconds.":
+    "Nous attendons que Stripe confirme votre paiement par carte. Cela prend quelques secondes.",
+  "Stripe confirmed your card payment for {name}. Our team checks every payment and will message you on WhatsApp to arrange a pickup time.":
+    "Stripe a confirmé votre paiement par carte pour {name}. Notre équipe vérifie chaque paiement et vous écrira sur WhatsApp pour fixer une heure de retrait.",
+  "Stripe confirmed your card payment for {name}. Our team checks every payment and will message you on WhatsApp to arrange delivery.":
+    "Stripe a confirmé votre paiement par carte pour {name}. Notre équipe vérifie chaque paiement et vous écrira sur WhatsApp pour organiser la livraison.",
+  "Stripe reported this payment as failed, or the checkout expired. You can try again. If money left your account, message us with the reference below.":
+    "Stripe indique que ce paiement a échoué, ou que la page de paiement a expiré. Vous pouvez réessayer. Si de l'argent a quitté votre compte, écrivez-nous avec la référence ci-dessous.",
+  "Still waiting for confirmation": "Toujours en attente de confirmation",
+  "We have not had a confirmation from Stripe yet. If you paid, there is nothing more to do: our team checks it and messages you on WhatsApp. If you did not finish paying, you can try again.":
+    "Nous n'avons pas encore reçu la confirmation de Stripe. Si vous avez payé, vous n'avez rien d'autre à faire : notre équipe vérifie et vous écrit sur WhatsApp. Si vous n'avez pas terminé le paiement, vous pouvez réessayer.",
+  "Prices are set and charged in US dollars, by card through Stripe. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.":
+    "Les prix sont fixés et débités en dollars américains, par carte via Stripe. Les produits masqués restent enregistrés mais n'apparaissent pas dans la boutique. Il n'y a pas de suppression, pour que les commandes passées pointent toujours vers un vrai produit.",
   "<input type=\"radio\" name=\"delivery_method\" value=\"delivery\" checked=\"\"> Delivery in Cameroon": "<input type=\"radio\" name=\"delivery_method\" value=\"delivery\" checked=\"\"> Livraison au Cameroun",
   "<input type=\"radio\" name=\"delivery_method\" value=\"pickup\"> Pickup in Douala by appointment": "<input type=\"radio\" name=\"delivery_method\" value=\"pickup\"> Retrait à Douala sur rendez-vous",
   "City": "Ville",
@@ -385,7 +430,6 @@ window.HARTS_I18N.fr = {
   "We message you on WhatsApp to set a pickup time in Douala. We have no walk-in shop.":
     "Nous vous écrivons sur WhatsApp pour fixer une heure de retrait à Douala. Nous n'avons pas de magasin ouvert au public.",
   "Total": "Total",
-  "Pay with Mobile Money": "Payer par Mobile Money",
   "Laptops": "Ordinateurs portables",
   "Accessories": "Accessoires",
   "Storage": "Stockage",
@@ -407,50 +451,19 @@ window.HARTS_I18N.fr = {
   "View and buy": "Voir et acheter",
   "This item is out of stock. Message us on WhatsApp to ask when it is back.":
     "Cet article est en rupture de stock. Écrivez-nous sur WhatsApp pour savoir quand il revient.",
-  "Pay {amount} with Mobile Money": "Payer {amount} par Mobile Money",
-  "Pay with": "Payer avec",
-  "Choose MTN MoMo or Orange Money": "Choisissez MTN MoMo ou Orange Money",
-  "MTN MoMo payments are not available yet. Message us on WhatsApp to pay.":
-    "Le paiement MTN MoMo n'est pas encore disponible. Écrivez-nous sur WhatsApp pour payer.",
-  "Orange Money payments are not available yet. Message us on WhatsApp to pay.":
-    "Le paiement Orange Money n'est pas encore disponible. Écrivez-nous sur WhatsApp pour payer.",
-  "Taking you to Orange Money": "Redirection vers Orange Money",
-  "Confirm the payment of {amount} on the Orange Money page. You will come back here afterwards.":
-    "Confirmez le paiement de {amount} sur la page Orange Money. Vous reviendrez ici ensuite.",
-  "Checking your Orange Money payment": "Vérification de votre paiement Orange Money",
-  "We are confirming your payment with Orange Money. This takes a few seconds.":
-    "Nous confirmons votre paiement auprès d'Orange Money. Cela prend quelques secondes.",
-  "Orange Money says the payment was cancelled. We are confirming with Orange; this takes a few seconds.":
-    "Orange Money indique que le paiement a été annulé. Nous le confirmons auprès d'Orange ; cela prend quelques secondes.",
-  "Enter your 9-digit MTN or Orange number, for example 6XX XXX XXX.": "Saisissez votre numéro MTN ou Orange à 9 chiffres, par exemple 6XX XXX XXX.",
   "Enter your name so we know who the order is for.": "Saisissez votre nom pour que nous sachions à qui est la commande.",
   "Enter your city and a delivery address.": "Saisissez votre ville et une adresse de livraison.",
-  "Sending the payment request…": "Envoi de la demande de paiement…",
   "We could not start the payment.": "Nous n'avons pas pu lancer le paiement.",
   "Please try again, or message us on WhatsApp.": "Réessayez, ou écrivez-nous sur WhatsApp.",
   "Reference: {ref}": "Référence : {ref}",
-  "If no prompt appears, dial {code} to approve it.": "Si aucune demande n'apparaît, composez {code} pour la valider.",
-  "Approve the payment on your phone": "Validez le paiement sur votre téléphone",
-  "We sent a request for {amount} to your Mobile Money number. Enter your PIN on your phone to approve it.":
-    "Nous avons envoyé une demande de {amount} à votre numéro Mobile Money. Saisissez votre code PIN sur votre téléphone pour la valider.",
-  "Keep this window open while we wait for Mobile Money to confirm.": "Gardez cette fenêtre ouverte pendant que nous attendons la confirmation de Mobile Money.",
   "my order": "ma commande",
   "Payment received": "Paiement reçu",
-  "Mobile Money reported your payment for {name} as successful. Our team checks every payment and will message you on WhatsApp to arrange a pickup time.":
-    "Mobile Money a confirmé votre paiement pour {name}. Notre équipe vérifie chaque paiement et vous écrira sur WhatsApp pour fixer une heure de retrait.",
-  "Mobile Money reported your payment for {name} as successful. Our team checks every payment and will message you on WhatsApp to arrange delivery.":
-    "Mobile Money a confirmé votre paiement pour {name}. Notre équipe vérifie chaque paiement et vous écrira sur WhatsApp pour organiser la livraison.",
   "Message us on WhatsApp": "Écrivez-nous sur WhatsApp",
   "Hi, I paid for {name} in the H@rts shop. Reference: {ref}": "Bonjour, j'ai payé {name} dans la boutique H@rts. Référence : {ref}",
   "Back to the shop": "Retour à la boutique",
   "The payment did not go through": "Le paiement n'a pas abouti",
-  "Mobile Money reported this payment as failed or declined. You can try again. If money left your account, message us with the reference below.":
-    "Mobile Money indique que ce paiement a échoué ou a été refusé. Vous pouvez réessayer. Si de l'argent a quitté votre compte, écrivez-nous avec la référence ci-dessous.",
   "Try again": "Réessayer",
   "Hi, my H@rts shop payment failed. Reference: {ref}": "Bonjour, mon paiement dans la boutique H@rts a échoué. Référence : {ref}",
-  "Still waiting for Mobile Money": "Toujours en attente de Mobile Money",
-  "We have not had a confirmation yet. If you approved the payment, there is nothing more to do: our team checks it and messages you on WhatsApp. If you did not approve it, you can try again.":
-    "Nous n'avons pas encore de confirmation. Si vous avez validé le paiement, vous n'avez rien d'autre à faire : notre équipe le vérifie et vous écrit sur WhatsApp. Si vous ne l'avez pas validé, vous pouvez réessayer.",
   "Hi, I am waiting on a H@rts shop payment. Reference: {ref}": "Bonjour, j'attends la confirmation d'un paiement dans la boutique H@rts. Référence : {ref}",
 
   /* ── Training (training.html) ── */
@@ -569,9 +582,6 @@ window.HARTS_I18N.fr = {
   "Add your first product. It shows in the shop as soon as it is saved with stock and \"Show in the shop\" ticked.":
     "Ajoutez votre premier produit. Il apparaît dans la boutique dès qu'il est enregistré avec du stock et la case « Afficher dans la boutique » cochée.",
   "No product matches your search.": "Aucun produit ne correspond à votre recherche.",
-  "Mobile Money charges {amount}": "Mobile Money débite {amount}",
-  "Prices are set in US dollars; Mobile Money charges the XAF shown, at {rate} XAF to the dollar. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.":
-    "Les prix sont fixés en dollars américains ; Mobile Money débite le montant en XAF affiché, à {rate} XAF pour un dollar. Les produits masqués restent enregistrés mais n'apparaissent pas dans la boutique. Il n'y a pas de suppression : les commandes passées pointent toujours vers un vrai produit.",
   "Please enter a valid email.": "Saisissez une adresse e-mail valide.",
   "Couldn't send the link. Please try again in a moment.": "Le lien n'a pas pu être envoyé. Réessayez dans un instant.",
   "Too many sign-in emails. Try again in {n} seconds.": "Trop d'e-mails de connexion. Réessayez dans {n} secondes.",

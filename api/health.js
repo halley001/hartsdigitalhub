@@ -1,11 +1,10 @@
 // GET /api/health
 // Confirms the deployment is wired correctly WITHOUT revealing any secret values.
-// Reports which env vars are present and whether Supabase, MTN and Orange actually respond.
+// Reports which env vars are present and whether Supabase and Stripe actually respond.
 //
 // Optional: set HEALTH_CHECK_KEY in Vercel and call /api/health?key=... to gate access.
 
-import * as mtn from './pay/_mtn.js';
-import * as orange from './pay/_orange.js';
+import * as stripe from './pay/_stripe.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
@@ -19,17 +18,16 @@ export default async function handler(req, res) {
   const env = {
     supabase_url: Boolean(process.env.SUPABASE_URL),
     supabase_service_key: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
-    mtn_target_env: process.env.MTN_TARGET_ENV || 'sandbox',   // not secret — sandbox vs live
-    mtn_auth: mtn.configured(),
-    orange_auth: orange.configured(),
-    pay_callback_base: process.env.PAY_CALLBACK_BASE || 'https://www.hartsdigitalhub.com',
+    stripe_mode: stripe.mode(),                    // not secret — 'test' or 'live' from the key prefix
+    stripe_key: stripe.configured(),
+    stripe_webhook_secret: stripe.webhookConfigured(),
     lead_notify_telegram: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
     lead_notify_email: Boolean(
       process.env.RESEND_API_KEY && process.env.LEAD_NOTIFY_TO && process.env.LEAD_NOTIFY_FROM
     )
   };
 
-  const checks = { supabase: 'skipped', mtn: 'skipped', orange: 'skipped', lead_notify: 'skipped' };
+  const checks = { supabase: 'skipped', stripe: 'skipped', lead_notify: 'skipped' };
 
   // A lead can still be captured with no notification channel, but nobody is told
   // about it until someone opens the database — worth flagging loudly.
@@ -59,21 +57,16 @@ export default async function handler(req, res) {
     checks.supabase = 'fail (env missing)';
   }
 
-  // Live checks 2 and 3: each operator's credentials produce a usable token.
-  // An operator with no credentials is "not configured": the shop refuses its
-  // payments and points to WhatsApp, a known state rather than a failure.
-  for (const [key, p] of [['mtn', mtn], ['orange', orange]]) {
-    if (!p.configured()) { checks[key] = 'not configured'; continue; }
-    try {
-      checks[key] = (await p.getToken()) ? 'ok' : 'fail (no token)';
-    } catch (e) {
-      checks[key] = 'fail (auth rejected)';
-    }
+  // Live check 2: the Stripe key is accepted (a read that changes nothing),
+  // and the webhook secret is set — without it no payment is ever confirmed.
+  if (!stripe.configured()) checks.stripe = 'not configured';
+  else if (!stripe.webhookConfigured()) checks.stripe = 'fail (STRIPE_WEBHOOK_SECRET missing)';
+  else {
+    try { await stripe.ping(); checks.stripe = 'ok'; }
+    catch (e) { checks.stripe = 'fail (key rejected)'; }
   }
 
-  // Healthy = database up, at least one operator working, none failing.
-  const payStates = [checks.mtn, checks.orange];
-  const payOk = payStates.includes('ok') && payStates.every(s => s === 'ok' || s === 'not configured');
-  const allGood = checks.supabase === 'ok' && payOk;
+  // Healthy = database up and Stripe working.
+  const allGood = checks.supabase === 'ok' && checks.stripe === 'ok';
   return res.status(allGood ? 200 : 503).json({ ok: allGood, env, checks });
 }

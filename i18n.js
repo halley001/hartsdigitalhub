@@ -14,8 +14,7 @@
    CURRENCY  Prices are set in USD. Other currencies are display-only
              and approximate, converted with rates from
              /api/services?only=rates (refreshed daily, server-side).
-             XAF always uses the fixed USD_XAF_RATE that Mobile Money
-             checkout charges at. Picked from the saved choice, else
+             The shop charges in USD. Picked from the saved choice, else
              the country Vercel saw (cookie hc_cc, set in
              middleware.js), else the device time zone, else the
              region in the browser language, else USD. No permission
@@ -192,7 +191,7 @@
   }
 
   var currency = detectCurrency();
-  var rates = null;      // { rates: {EUR: 0.9, ...}, usd_xaf_rate, updated }
+  var rates = null;      // { rates: {EUR: 0.9, ...}, updated }
   var locale = lang === 'fr' ? 'fr-FR' : 'en-US';
 
   function fmtMoney(amount, cur, exact) {
@@ -218,7 +217,6 @@
   function rateFor(cur) {
     if (cur === 'USD') return 1;
     if (!rates) return null;
-    if (cur === 'XAF' && Number(rates.usd_xaf_rate) > 0) return Number(rates.usd_xaf_rate);
     var r = rates.rates && Number(rates.rates[cur]);
     return r > 0 ? r : null;
   }
@@ -234,10 +232,6 @@
 
   function noteText() {
     if (currency === 'USD' || !rateFor(currency)) return '';
-    if (currency === 'XAF') {
-      return t('Amounts in XAF use our rate of {rate} XAF to the US dollar, the rate Mobile Money checkout charges at.',
-        { rate: rateFor('XAF') });
-    }
     var d = rates && rates.updated ? new Date(rates.updated) : null;
     var date = d && !isNaN(d) ? d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     return t('Amounts in {cur} are approximate: converted from US dollars at the exchange rate of {date}, for reference only. You are never charged in {cur}.',
@@ -263,7 +257,7 @@
     var text = noteText();
     document.querySelectorAll('[data-loc-note]').forEach(function (el) {
       el.textContent = text;
-      if (text && currency !== 'XAF' && rates && rates.source_url) {
+      if (text && rates && rates.source_url) {
         el.appendChild(document.createTextNode(' ' + t('Rates:') + ' '));
         var a = document.createElement('a');
         a.href = rates.source_url;
@@ -316,7 +310,12 @@
 
   // ── switcher ────────────────────────────────────────────
   // Any element with data-locale-switch becomes a small <details> menu
-  // with a language select and a currency select.
+  // with a language select, plus a currency select on pages that show
+  // prices: those with a [data-usd] figure, or a body marked data-priced
+  // (pages that draw their prices later, like the shop).
+  function pagePriced() {
+    return !!document.querySelector('[data-usd], body[data-priced]');
+  }
   var switches = [];
 
   function curSymbol(c) {
@@ -329,8 +328,8 @@
 
   function updateSwitchLabels() {
     switches.forEach(function (s) {
-      s.label.textContent = lang.toUpperCase() + ' · ' + currency;
-      s.cur.value = currency;
+      s.label.textContent = s.cur ? lang.toUpperCase() + ' · ' + currency : lang.toUpperCase();
+      if (s.cur) s.cur.value = currency;
     });
   }
 
@@ -341,7 +340,7 @@
     d.className = 'loc';
     var sum = document.createElement('summary');
     sum.className = 'loc-btn';
-    sum.setAttribute('aria-label', t('Language and currency'));
+    sum.setAttribute('aria-label', pagePriced() ? t('Language and currency') : t('Language'));
     var globe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     globe.setAttribute('viewBox', '0 0 24 24');
     globe.setAttribute('aria-hidden', 'true');
@@ -385,16 +384,19 @@
     cs.addEventListener('change', function () { setCurrency(cs.value); });
 
     field(t('Language'), ls);
-    field(t('Currency'), cs);
-    var p = document.createElement('p');
-    p.className = 'loc-hint';
-    p.textContent = t('Prices are set in US dollars. Other currencies are approximate.');
-    panel.appendChild(p);
+    var priced = pagePriced();
+    if (priced) {
+      field(t('Currency'), cs);
+      var p = document.createElement('p');
+      p.className = 'loc-hint';
+      p.textContent = t('Prices are set in US dollars. Other currencies are approximate.');
+      panel.appendChild(p);
+    }
 
     d.appendChild(sum);
     d.appendChild(panel);
     host.appendChild(d);
-    switches.push({ label: label, cur: cs, details: d });
+    switches.push({ label: label, cur: priced ? cs : null, details: d });
     updateSwitchLabels();
   }
 

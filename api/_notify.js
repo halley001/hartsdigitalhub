@@ -121,25 +121,25 @@ export async function notifyNewLead(lead) {
   return fanOut({ subject: `New lead: ${who}`, text: formatLead(lead), replyTo: lead.email });
 }
 
-// A shop order the operator (MTN or Orange) reported as paid. `payment` is the payments row, `lead`
+// A shop order Stripe reported as paid (signed webhook). `payment` is the payments row, `lead`
 // the linked leads row (buyer name, city, address in summary) or null.
 // Same contract as notifyNewLead.
 export async function notifyShopOrderPaid(payment, lead) {
   const line = (label, value) => (value ? `${label}: ${value}\n` : '');
   const phone = (lead && lead.phone) || payment.phone;
   const text =
-    `SHOP ORDER PAID — Mobile Money\n\n` +
+    `SHOP ORDER PAID — card (Stripe)\n\n` +
     line('Item', payment.package) +
     line('Quantity', payment.quantity) +
-    line('Amount', `${payment.amount} XAF ($${payment.amount_usd})`) +
-    line('Operator', payment.operator) +
-    line('Operator ref', payment.operator_reference || payment.reference) +
+    line('Amount', `$${payment.amount_usd} ${payment.currency || 'USD'}`) +
+    line('Stripe payment', payment.operator_reference || payment.reference) +
     line('Our ref', payment.external_reference) +
     line('Name', lead && lead.name) +
-    line('Phone', phone) +
+    line('Email', payment.email) +
+    line('WhatsApp', phone) +
     line('Method', payment.delivery_method === 'pickup' ? 'Pickup in Douala by appointment' : 'Delivery') +
     (lead && lead.summary ? `\nDetails:\n${lead.summary}\n` : '') +
-    `\nCheck the payment in your MTN or Orange merchant account before sending the item.\n` +
+    `\nCheck the payment in your Stripe dashboard before sending the item.\n` +
     (phone ? `Message the buyer on WhatsApp: https://wa.me/${String(phone).replace(/[^0-9]/g, '')}\n` : '');
   return fanOut({
     subject: `Shop order paid: ${payment.quantity || 1} x ${payment.package}${lead && lead.name ? ' — ' + lead.name : ''}`,

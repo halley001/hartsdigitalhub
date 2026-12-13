@@ -1,66 +1,70 @@
-// POST (or GET) /api/pay/webhook?provider=mtn|orange&ref=<external_reference>
-// MTN and Orange call this when a payment completes; collect.js puts both
-// parameters in the callback URL it gives them.
+// POST /api/pay/webhook — Stripe's webhook. In the Stripe dashboard
+// (Developers → Webhooks) add https://www.hartsdigitalhub.com/api/pay/webhook
+// with these events:
+//   checkout.session.completed
+//   checkout.session.async_payment_succeeded
+//   checkout.session.async_payment_failed
+//   checkout.session.expired
+// and put its signing secret in STRIPE_WEBHOOK_SECRET.
 //
-// We do NOT trust the payload: we always ask the operator for the true status
-// (authenticated) and reconcile the amount before marking a payment
-// SUCCESSFUL. A callback is only a hint to check now.
-//   MTN sends its callback once, with no retries; collect.js's status check
-//   covers a missed one.
-//   Orange sends a notif_token we stored when the payment was created; a
-//   mismatch is logged and recorded, and we still re-query.
+// This is the ONLY place a payment leaves PENDING. Every event is checked
+// against STRIPE_WEBHOOK_SECRET first; an unsigned or wrongly signed request
+// changes nothing. The session must also be the one we created for that
+// order, and its amount and currency must match ours (finalizePayment).
+//
+// Answers: 400 for a bad signature, 500 when something failed on our side
+// (Stripe retries for up to 3 days; finalizing is idempotent), 200 otherwise.
 
-import crypto from 'crypto';
-import { getProvider, supabaseConfigured, sbSelectOne, finalizePayment } from './_lib.js';
+import * as stripe from './_stripe.js';
+import { supabaseConfigured, sbSelectOne, finalizePayment } from './_lib.js';
 
-function sameToken(a, b) {
-  if (!a || !b) return false;
-  const x = Buffer.from(String(a));
-  const y = Buffer.from(String(b));
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
+// Stripe signs the exact bytes it sent, so we need the raw body, not a
+// re-serialized JSON object. Vercel parses req.body only when it is read;
+// we read the stream instead.
+async function rawBody(req) {
+  if (typeof req.rawBody === 'string') return req.rawBody;
+  if (Buffer.isBuffer(req.rawBody)) return req.rawBody.toString('utf8');
+  const chunks = [];
+  for await (const c of req) chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
+  return Buffer.concat(chunks).toString('utf8');
 }
 
+export const config = { api: { bodyParser: false } };
+
 export default async function handler(req, res) {
-  if (req.method !== 'POST' && req.method !== 'GET') {
-    return res.status(405).json({ error: 'Method not allowed' });
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (!supabaseConfigured() || !stripe.webhookConfigured()) {
+    console.error('webhook: Supabase or STRIPE_WEBHOOK_SECRET not configured');
+    return res.status(500).json({ error: 'Not configured' });
   }
-  if (!supabaseConfigured()) return res.status(500).json({ error: 'Payment store not configured' });
 
-  const providerKey = String(req.query?.provider || '');
-  const ref = String(req.query?.ref || '');
-  const provider = getProvider(providerKey);
-  if (!provider || !ref) return res.status(400).json({ error: 'Missing provider or ref' });
+  let event;
+  try {
+    event = stripe.verifyWebhook(await rawBody(req), req.headers['stripe-signature']);
+  } catch (e) {
+    console.warn('webhook: rejected', e.message);
+    return res.status(400).json({ error: 'Invalid signature' });
+  }
 
-  const body = (req.body && typeof req.body === 'object') ? req.body : {};
+  const txn = stripe.outcome(event);
+  if (!txn.externalReference || !String(event.type || '').startsWith('checkout.session.')) {
+    return res.status(200).json({ ok: true, ignored: event.type }); // not an event we act on
+  }
 
   try {
-    const record = await sbSelectOne('payments', 'external_reference', ref);
-    if (!record || record.provider !== providerKey) {
-      console.error('webhook: no matching payment', { providerKey, ref });
-      return res.status(200).json({ ok: true }); // ack so the operator stops
+    const record = await sbSelectOne('payments', 'external_reference', txn.externalReference);
+    if (!record || record.provider !== 'stripe' || record.reference !== txn.sessionId) {
+      console.error('webhook: no matching payment', { ref: txn.externalReference, session: txn.sessionId });
+      return res.status(200).json({ ok: true }); // nothing of ours to update; stop retries
     }
-
-    // Idempotent: if already finalized, just ack
     if (record.status === 'SUCCESSFUL' || record.status === 'FAILED') {
-      return res.status(200).json({ ok: true });
+      return res.status(200).json({ ok: true }); // already final
     }
 
-    let signatureOk = null;
-    if (providerKey === 'orange') {
-      signatureOk = sameToken(body.notif_token, record.provider_token);
-      if (!signatureOk) console.warn('webhook: Orange notif_token mismatch', { ref });
-    }
-
-    if (!record.reference || !provider.configured()) return res.status(200).json({ ok: true });
-
-    // Source of truth: ask the operator directly
-    const txn = await provider.status(record);
-    const finalStatus = await finalizePayment(record, txn, signatureOk == null ? {} : { signature_verified: signatureOk });
-
+    const finalStatus = await finalizePayment(record, txn, { signature_verified: true, email: txn.email });
     return res.status(200).json({ ok: true, status: finalStatus });
   } catch (e) {
     console.error('webhook error:', e);
-    // 200 either way; the status check re-queries the operator. Logged for follow-up.
-    return res.status(200).json({ ok: true });
+    return res.status(500).json({ error: 'Webhook processing failed' });
   }
 }

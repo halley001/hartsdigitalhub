@@ -41,13 +41,15 @@
   <!-- Header (injected by site-chrome.js) -->
   <header id="site-header"></header>
 
+  <main>
+
   <!-- ===== Hero ===== -->
   <section class="hub-hero" style="min-height:auto">
     <div class="hub-hero-fallback" aria-hidden="true"></div>
     <div class="hub-hero-inner" style="padding-bottom:3.5rem">
       <span class="hub-kicker">Legal</span>
       <h1 class="hub-hero-title">Privacy Policy</h1>
-      <p class="hub-hero-sub">This page explains what information H@rts collects when you use our website, chatbot, or Training Hub, and how we handle it. Last updated August 2026.</p>
+      <p class="hub-hero-sub">This page explains what information H@rts collects when you use our website, chatbot, or Training Hub, and how we handle it. Last updated December 2026.</p>
     </div>
   </section>
 
@@ -94,7 +96,7 @@
           <li>Supabase — hosts our database and handles Training Hub sign-in</li>
           <li>xAI — processes chatbot messages to generate replies</li>
           <li>Vercel — hosts this website, and provides cookieless traffic analytics (see below)</li>
-          <li>MTN Mobile Money and Orange Money — process your Mobile Money payment when you choose to pay; they receive your phone number and the amount</li>
+          <li>Stripe — processes your card payment when you buy from our shop; you enter your card details on Stripe's own page, so they never reach our servers. We receive the payment status, the amount and the email address you give Stripe</li>
           <li>Telegram and/or Resend — used to alert our team that a new enquiry has arrived, so it doesn't sit unanswered. The alert contains the contact details you submitted.</li>
         </ul>
         <p style="margin-top:1rem">These providers only receive what's needed to perform their function and don't use your data for their own purposes.</p>
@@ -118,6 +120,8 @@
   </section>
 
   <!-- Footer (injected by site-chrome.js) -->
+  </main>
+
   <footer id="site-footer"></footer>
 
 </div><!-- /hub-wrap -->
