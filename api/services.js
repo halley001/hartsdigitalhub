@@ -209,7 +209,10 @@ export default async function handler(req, res) {
       const products = await sbSelectAll('products',
         `select=${cols}&active=eq.true&price_usd=gt.0&order=category.asc,sort_order.asc`);
       res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=60, stale-while-revalidate=300');
-      return res.status(200).json({ products, generatedAt: new Date().toISOString() });
+      // card: whether the card checkout can run (both Stripe keys set). When
+      // it can't, shop.js offers only the WhatsApp order. Not a secret.
+      const card = Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET);
+      return res.status(200).json({ products, card, generatedAt: new Date().toISOString() });
     }
 
     // GET /api/services?only=shop_open → { open }: whether the shop lists

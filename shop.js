@@ -1,8 +1,11 @@
 /* ============================================================
    H@rts — shop.js
-   Lists products from /api/services?only=products and runs a
-   card checkout in US dollars through /api/pay/collect and
-   Stripe Checkout.
+   Lists products from /api/services?only=products. Buyers order
+   on WhatsApp: the chat opens with the order filled in, and the
+   order is also saved as a lead (source 'shop-whatsapp'). When
+   the server reports card: true (Stripe keys set), a second
+   button runs a card checkout in US dollars through
+   /api/pay/collect and Stripe Checkout.
 
    Trust model: the browser sends WHAT is being bought (sku,
    quantity, buyer details), never a price. The status shown
@@ -40,7 +43,8 @@
   };
   var CONDITION_LABELS = { 'new': 'New', refurbished: 'Refurbished', used: 'Used' };
 
-  var state = { products: [], filter: 'all', current: null, polling: null };
+  var SHOP_URL = 'https://shop.hartsdigitalhub.com/';
+  var state = { products: [], filter: 'all', current: null, polling: null, card: false };
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -83,6 +87,8 @@
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (data) {
         state.products = Array.isArray(data.products) ? data.products : [];
+        state.card = data.card === true;
+        document.querySelectorAll('[data-card]').forEach(function (n) { n.hidden = !state.card; });
         renderFilters();
         render();
         if (!resumeReturn()) openFromHash();
@@ -345,26 +351,97 @@
     if (/^#p=/.test(location.hash) && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
   }
 
-  function submit(e) {
+  // The buyer's details from the form, or null after showing what is
+  // missing. The phone number is needed only for a card payment: a
+  // WhatsApp order already comes from the buyer's number.
+  function readOrder(forCard) {
+    var err = $('sd-error');
+    err.textContent = '';
+    var o = {
+      phone: normalizePhone($('sd-phone').value),
+      name: $('sd-buyer').value.trim(),
+      method: method(),
+      city: $('sd-city').value.trim(),
+      address: $('sd-address').value.trim(),
+      qty: Number($('sd-qty').value) || 1
+    };
+    function fail(msg, field) {
+      err.textContent = msg;
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      return null;
+    }
+    form.querySelectorAll('[aria-invalid]').forEach(function (n) { n.removeAttribute('aria-invalid'); });
+    if (forCard && !o.phone) return fail(t('Enter your WhatsApp number with its country code, for example +237 6XX XXX XXX.'), $('sd-phone'));
+    if (o.name.length < 2) return fail(t('Enter your name so we know who the order is for.'), $('sd-buyer'));
+    if (o.method === 'delivery' && (!o.city || o.address.length < 5)) {
+      return fail(t('Enter your city and a delivery address.'), o.city ? $('sd-address') : $('sd-city'));
+    }
+    return o;
+  }
+
+  // ── Order on WhatsApp ───────────────────────────────────
+  function orderMessage(p, o) {
+    var totalUsd = Math.round(Number(p.price_usd) * o.qty * 100) / 100;
+    var lines = [
+      t('Hi H@rts, I would like to order:'),
+      t('{qty} × {name}, {total}', { qty: o.qty, name: p.name, total: usd(totalUsd) }),
+      t('Name: {name}', { name: o.name }),
+      o.method === 'delivery'
+        ? t('Delivery to: {city}, {address}', { city: o.city, address: o.address })
+        : t('Pickup in Douala by appointment'),
+      t('Item: {url}', { url: SHOP_URL + '#p=' + encodeURIComponent(p.sku) })
+    ];
+    return lines.join('\n');
+  }
+
+  // Opens WhatsApp first, inside the click, so pop-up blockers allow it;
+  // then saves the order as a lead. A lost lead does not stop the order:
+  // the message itself reaches the team.
+  function orderOnWhatsApp(e) {
     e.preventDefault();
     var p = state.current;
     if (!p) return;
+    var o = readOrder(false);
+    if (!o) return;
+    var text = orderMessage(p, o);
+    var link = waLink(text);
+
+    var w = window.open(link, '_blank');
+    if (w) { try { w.opener = null; } catch (x) { /* cross-origin */ } }
+
+    fetch('/api/lead', {
+      method: 'POST',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: o.name,
+        phone: o.phone || null,
+        city: o.method === 'delivery' ? o.city : 'Douala (pickup)',
+        package: String(p.sku).slice(0, 40),
+        payment_pref: 'whatsapp',
+        summary: text,
+        lang: I && I.lang === 'fr' ? 'fr' : 'en',
+        source: 'shop-whatsapp'
+      })
+    }).catch(function () { /* the WhatsApp message still carries the order */ });
+
+    setState('ok', t('Finish your order in WhatsApp'),
+      t('WhatsApp has your order filled in. Press send there, and we reply to confirm stock, delivery and how you pay.'),
+      '', [{ label: t('Open WhatsApp again'), href: link },
+           { label: t('Back to the shop'), ghost: true, onClick: closeDialog }]);
+
+    if (!w) location.href = link; // pop-up blocked: go there in this tab
+  }
+
+  // ── Pay by card (only when the server reports card: true) ──
+  function payByCard() {
+    var p = state.current;
+    if (!p || !state.card) return;
     var err = $('sd-error');
-    err.textContent = '';
-
-    var phone = normalizePhone($('sd-phone').value);
-    var name = $('sd-buyer').value.trim();
-    var m = method();
-    var city = $('sd-city').value.trim();
-    var address = $('sd-address').value.trim();
-
-    if (!phone) { err.textContent = t('Enter your WhatsApp number with its country code, for example +237 6XX XXX XXX.'); $('sd-phone').focus(); return; }
-    if (name.length < 2) { err.textContent = t('Enter your name so we know who the order is for.'); $('sd-buyer').focus(); return; }
-    if (m === 'delivery' && (!city || address.length < 5)) {
-      err.textContent = t('Enter your city and a delivery address.');
-      (city ? $('sd-address') : $('sd-city')).focus();
-      return;
-    }
+    var o = readOrder(true);
+    if (!o) return;
+    var phone = o.phone, name = o.name, m = o.method, city = o.city, address = o.address;
 
     var btn = $('sd-pay');
     btn.disabled = true;
@@ -498,7 +575,8 @@
     dialog.addEventListener('click', function (e) { if (e.target === dialog) closeDialog(); });
     $('sd-qty').addEventListener('change', updateTotal);
     form.querySelectorAll('input[name="delivery_method"]').forEach(function (r) { r.addEventListener('change', updateMethod); });
-    form.addEventListener('submit', submit);
+    form.addEventListener('submit', orderOnWhatsApp);
+    $('sd-pay').addEventListener('click', payByCard);
     window.addEventListener('hashchange', openFromHash);
     // Currency changed in the switcher, or rates arrived: redraw prices.
     document.addEventListener('harts:locale', function () {

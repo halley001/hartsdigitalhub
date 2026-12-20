@@ -26,7 +26,8 @@
 -- ── leads ──────────────────────────────────────────────────────────────────
 -- Sources seen in `source`: 'website-lead' (homepage quote form, via hub.js),
 -- 'chat' (AI assistant lead flow, via app.js), 'training-git-github'
--- (Training Hub enrolment, via api/trainee/profile.js).
+-- (Training Hub enrolment, via api/trainee/profile.js), 'shop-whatsapp' (an
+-- order sent from the shop to WhatsApp, via shop.js; package holds the SKU).
 
 -- Fresh project: creates it. Existing project: no-op — the guarded ALTERs below
 -- bring an older table up to date instead.

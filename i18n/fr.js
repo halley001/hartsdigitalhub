@@ -372,7 +372,7 @@ window.HARTS_I18N.fr = {
   "Shop: Laptops and Computer Gadgets | H@rts": "Boutique : ordinateurs portables et accessoires | H@rts",
   "Laptops and computer gadgets": "Ordinateurs portables et accessoires",
   "How buying works": "Comment acheter",
-  "<span class=\"mono\">03</span> We message you on WhatsApp to arrange delivery or pickup.": "<span class=\"mono\">03</span> Nous vous écrivons sur WhatsApp pour organiser la livraison ou le retrait.",
+  "<span class=\"mono\">03</span> We deliver, or you collect in Douala by appointment.": "<span class=\"mono\">03</span> Nous livrons, ou vous retirez votre article à Douala sur rendez-vous.",
   "Filter by category": "Filtrer par catégorie",
   "Nothing listed right now": "Aucun article pour le moment",
   "Message us on WhatsApp and we will tell you what we have in stock.": "Écrivez-nous sur WhatsApp et nous vous dirons ce que nous avons en stock.",
@@ -381,16 +381,26 @@ window.HARTS_I18N.fr = {
   "Quantity": "Quantité",
   "Your name": "Votre nom",
   "How you get it": "Mode de réception",
-  "Laptops and computer gadgets from H@rts. Prices in US dollars, pay by card, with delivery in Cameroon or pickup in Douala by appointment.":
-    "Ordinateurs portables et accessoires informatiques chez H@rts. Prix en dollars américains, paiement par carte, avec livraison au Cameroun ou retrait à Douala sur rendez-vous.",
-  "Laptops and computer gadgets. Pay by card in US dollars, delivery in Cameroon or pickup in Douala by appointment.":
-    "Ordinateurs portables et accessoires informatiques. Paiement par carte en dollars américains, livraison au Cameroun ou retrait à Douala sur rendez-vous.",
-  "Prices in US dollars. Pay by card on Stripe's secure checkout. We deliver in Cameroon, or you can collect in Douala by appointment.":
-    "Prix en dollars américains. Payez par carte sur la page de paiement sécurisée de Stripe. Nous livrons au Cameroun, ou vous pouvez retirer votre article à Douala sur rendez-vous.",
+  "Laptops and computer gadgets from H@rts. Prices in US dollars. Order on WhatsApp, with delivery in Cameroon or pickup in Douala by appointment.":
+    "Ordinateurs portables et accessoires informatiques chez H@rts. Prix en dollars américains. Commandez sur WhatsApp, avec livraison au Cameroun ou retrait à Douala sur rendez-vous.",
+  "Laptops and computer gadgets. Order on WhatsApp, delivery in Cameroon or pickup in Douala by appointment.":
+    "Ordinateurs portables et accessoires informatiques. Commandez sur WhatsApp, livraison au Cameroun ou retrait à Douala sur rendez-vous.",
+  "Prices in US dollars. Order on WhatsApp and we confirm stock, delivery and payment with you. We deliver in Cameroon, or you can collect in Douala by appointment.":
+    "Prix en dollars américains. Commandez sur WhatsApp et nous confirmons avec vous le stock, la livraison et le paiement. Nous livrons au Cameroun, ou vous pouvez retirer votre article à Douala sur rendez-vous.",
   "<span class=\"mono\">01</span> Pick an item and tell us where it goes.": "<span class=\"mono\">01</span> Choisissez un article et dites-nous où le livrer.",
-  "<span class=\"mono\">02</span> Pay by card on Stripe's secure checkout page.": "<span class=\"mono\">02</span> Payez par carte sur la page de paiement sécurisée de Stripe.",
-  "You are charged in US dollars. Your bank may convert the amount and add its own fee. Questions before you buy? <a href=\"https://wa.me/237622341343\" target=\"_blank\" rel=\"noopener\">Message us on WhatsApp</a>.":
-    "Le paiement est débité en dollars américains. Votre banque peut convertir le montant et ajouter ses propres frais. Une question avant d'acheter ? <a href=\"https://wa.me/237622341343\" target=\"_blank\" rel=\"noopener\">Écrivez-nous sur WhatsApp</a>.",
+  "<span class=\"mono\">02</span> Send the order on WhatsApp. We confirm stock and how you pay.": "<span class=\"mono\">02</span> Envoyez la commande sur WhatsApp. Nous confirmons le stock et le mode de paiement.",
+  "Prefer to pay now? Choose Pay by card for Stripe's secure checkout. Cards are charged in US dollars, and your bank may convert the amount and add its own fee.":
+    "Vous préférez payer tout de suite ? Choisissez Payer par carte pour la page de paiement sécurisée de Stripe. Les cartes sont débitées en dollars américains, et votre banque peut convertir le montant et ajouter ses propres frais.",
+  "Order on WhatsApp": "Commander sur WhatsApp",
+  "Hi H@rts, I would like to order:": "Bonjour H@rts, je souhaite commander :",
+  "Name: {name}": "Nom : {name}",
+  "Delivery to: {city}, {address}": "Livraison à : {city}, {address}",
+  "Pickup in Douala by appointment": "Retrait à Douala sur rendez-vous",
+  "Item: {url}": "Article : {url}",
+  "Finish your order in WhatsApp": "Terminez votre commande sur WhatsApp",
+  "WhatsApp has your order filled in. Press send there, and we reply to confirm stock, delivery and how you pay.":
+    "Votre commande est déjà écrite dans WhatsApp. Appuyez sur envoyer, et nous répondons pour confirmer le stock, la livraison et le mode de paiement.",
+  "Open WhatsApp again": "Rouvrir WhatsApp",
   "WhatsApp number": "Numéro WhatsApp",
   "Pay by card": "Payer par carte",
   "Pay {amount} by card": "Payer {amount} par carte",

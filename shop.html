@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Shop: Laptops and Computer Gadgets | H@rts</title>
-  <meta name="description" content="Laptops and computer gadgets from H@rts. Prices in US dollars, pay by card, with delivery in Cameroon or pickup in Douala by appointment.">
+  <meta name="description" content="Laptops and computer gadgets from H@rts. Prices in US dollars. Order on WhatsApp, with delivery in Cameroon or pickup in Douala by appointment.">
   <meta property="og:title" content="Shop: Laptops and Computer Gadgets | H@rts">
-  <meta property="og:description" content="Laptops and computer gadgets. Pay by card in US dollars, delivery in Cameroon or pickup in Douala by appointment.">
+  <meta property="og:description" content="Laptops and computer gadgets. Order on WhatsApp, delivery in Cameroon or pickup in Douala by appointment.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://shop.hartsdigitalhub.com/">
   <meta property="og:site_name" content="H@rts">
@@ -46,13 +46,13 @@
       <div class="hub-section-head">
         <span class="hub-kicker">Shop</span>
         <h1 class="hub-section-title">Laptops and computer gadgets</h1>
-        <p class="hub-section-sub">Prices in US dollars. Pay by card on Stripe's secure checkout. We deliver in Cameroon, or you can collect in Douala by appointment.</p>
+        <p class="hub-section-sub">Prices in US dollars. Order on WhatsApp and we confirm stock, delivery and payment with you. We deliver in Cameroon, or you can collect in Douala by appointment.</p>
       </div>
 
       <ul class="shop-facts" aria-label="How buying works">
         <li><span class="mono">01</span> Pick an item and tell us where it goes.</li>
-        <li><span class="mono">02</span> Pay by card on Stripe's secure checkout page.</li>
-        <li><span class="mono">03</span> We message you on WhatsApp to arrange delivery or pickup.</li>
+        <li><span class="mono">02</span> Send the order on WhatsApp. We confirm stock and how you pay.</li>
+        <li><span class="mono">03</span> We deliver, or you collect in Douala by appointment.</li>
       </ul>
 
       <div class="shop-filters" id="shop-filters" role="toolbar" aria-label="Filter by category" hidden></div>
@@ -69,7 +69,7 @@
         <a class="hub-cta" href="https://wa.me/237622341343?text=Hi%2C%20what%20laptops%20or%20gadgets%20do%20you%20have%20in%20stock%3F" target="_blank" rel="noopener">Ask on WhatsApp</a>
       </div>
 
-      <p class="shop-note">You are charged in US dollars. Your bank may convert the amount and add its own fee. Questions before you buy? <a href="https://wa.me/237622341343" target="_blank" rel="noopener">Message us on WhatsApp</a>.</p>
+      <p class="shop-note" data-card hidden>Prefer to pay now? Choose Pay by card for Stripe's secure checkout. Cards are charged in US dollars, and your bank may convert the amount and add its own fee.</p>
       <p class="shop-note" data-loc-note hidden></p>
     </section>
   </main>
@@ -97,7 +97,7 @@
           <label for="sd-qty">Quantity</label>
           <select id="sd-qty" name="quantity"></select>
         </div>
-        <div class="lead-field">
+        <div class="lead-field" data-card hidden>
           <label for="sd-phone">WhatsApp number</label>
           <input id="sd-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+237 6XX XXX XXX" maxlength="24" required>
         </div>
@@ -126,7 +126,8 @@
         </div>
         <p class="lead-status" id="sd-error" role="alert"></p>
         <div class="lead-actions">
-          <button class="lead-btn primary" type="submit" id="sd-pay">Pay by card</button>
+          <button class="lead-btn wa" type="submit" id="sd-wa">Order on WhatsApp</button>
+          <button class="lead-btn card" type="button" id="sd-pay" data-card hidden>Pay by card</button>
         </div>
       </form>
     </div>
