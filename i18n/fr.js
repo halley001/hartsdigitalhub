@@ -13,8 +13,10 @@ window.HARTS_I18N.fr = {
 
   /* ── Shared: header, footer, switcher (site-chrome.js, i18n.js) ── */
   "Web apps": "Applications web",
+  "See our GitHub": "Voir notre GitHub",
+  "H@rts on GitHub": "H@rts sur GitHub",
+  "H@rts on GitLab": "H@rts sur GitLab",
   "Chatbots": "Chatbots",
-  "Work": "Réalisations",
   "Pricing": "Tarifs",
   "Shop": "Boutique",
   "Build Log": "Journal",
@@ -81,7 +83,6 @@ window.HARTS_I18N.fr = {
   "Web apps · Chatbots · Any language": "Applications web · Chatbots · Toutes les langues",
   "Web apps and AI chatbots, built to work together.": "Applications web et chatbots IA, conçus pour fonctionner ensemble.",
   "For businesses and networks worldwide, in any language your customers speak.": "Pour les entreprises et les réseaux du monde entier, dans toutes les langues de vos clients.",
-  "See our work": "Voir nos réalisations",
   "We build the system your team runs on, and the chatbot that answers your customers from it, on WhatsApp, Telegram or your website.":
     "Nous créons le système sur lequel tourne votre équipe, et le chatbot qui répond à vos clients à partir de ce système, sur WhatsApp, Telegram ou votre site web.",
   "Scroll": "Défiler",
@@ -190,60 +191,11 @@ window.HARTS_I18N.fr = {
     "Posent leurs questions au chatbot sur WhatsApp, Telegram ou votre site web, et reçoivent des réponses lues dans cette même application.",
   "One database": "Une seule base de données",
   "Nothing is typed twice, and nothing the bot says is out of date.": "Rien n'est saisi deux fois, et rien de ce que dit le bot n'est périmé.",
-  "That is exactly how the CamCCUL stock system below works: a web app for the league and its chapters, and a Telegram bot members order through.":
-    "C'est exactement ainsi que fonctionne le système de stock CamCCUL ci-dessous : une application web pour la ligue et ses sections, et un bot Telegram par lequel les membres commandent.",
+  "That is exactly how the CamCCUL stock system works: a web app for the league and its chapters, and a Telegram bot members order through.":
+    "C'est exactement ainsi que fonctionne le système de stock CamCCUL : une application web pour la ligue et ses sections, et un bot Telegram par lequel les membres commandent.",
 
-  "05 · Work": "05 · Réalisations",
-  "In production now.": "En production aujourd'hui.",
-  "Systems we have built that people use every day.": "Des systèmes que nous avons créés et que des gens utilisent chaque jour.",
-  "Illustration: the stock management web app beside the Telegram bot, sharing one database":
-    "Illustration : l'application web de gestion de stock à côté du bot Telegram, avec une seule base de données",
-  "Web app": "Application web",
-  "Telegram bot": "Bot Telegram",
-  "Institution network · Web app + Telegram bot": "Réseau d'institutions · Application web + bot Telegram",
-  "For": "Pour",
-  "Built": "Réalisé",
-  "A league of institutions and its chapters, ordering and paying for chapter stock.":
-    "Une ligue d'institutions et ses sections, qui commandent et paient le stock des sections.",
-  "A web app with a role for each chapter admin: approving institutions, reviewing and approving stock orders, verifying payments, managing the catalogue and financial reporting. Plus a Telegram bot, linked to each member's account, for ordering stock and managing payments from the chat.":
-    "Une application web avec un rôle pour chaque administrateur de section : validation des institutions, examen et validation des commandes de stock, vérification des paiements, gestion du catalogue et reporting financier. Plus un bot Telegram, lié au compte de chaque membre, pour commander du stock et gérer les paiements depuis le chat.",
-  "<span class=\"case-tag mono\">Live</span> Web app and chatbot on one database": "<span class=\"case-tag mono\">En ligne</span> Application web et chatbot sur une seule base de données",
-  "Live": "En ligne",
-  "Chart Harmoniser with the demo trial balance loaded: the file details, seven passing checks and the account review":
-    "Chart Harmoniser avec la balance de démonstration chargée : les détails du fichier, sept contrôles réussis et la revue des comptes",
-  "Institutions · Finance web app": "Institutions · Application web de finance",
-  "Institutions that each number their accounts differently, but must report to COBAC in one official format.":
-    "Des institutions qui numérotent chacune leurs comptes différemment, mais doivent rendre compte à la COBAC dans un format officiel unique.",
-  "A browser tool that loads an institution's ALPHA trial balance, maps every account to the network and COBAC PCEMF chart, splits loans by duration from the loan report, flags provision shortfalls, and exports the harmonised trial balance and FM1000.":
-    "Un outil dans le navigateur qui charge la balance ALPHA d'une institution, rattache chaque compte au plan du réseau et au plan PCEMF de la COBAC, répartit les prêts par durée à partir du rapport des prêts, signale les insuffisances de provisions, et exporte la balance harmonisée et le FM1000.",
-  "Try the demo →": "Essayer la démo →",
-  "The Paws Rescue homepage: a call to adopt and photos of dogs available for adoption":
-    "La page d'accueil de Paws Rescue : un appel à l'adoption et des photos de chiens à adopter",
-  "Animal rescue · Website": "Refuge animalier · Site web",
-  "A dog rescue that rehomes vet-checked, vaccinated dogs from foster homes.":
-    "Un refuge qui trouve un foyer à des chiens examinés par un vétérinaire et vaccinés, placés en familles d'accueil.",
-  "A public site listing the dogs available for adoption, explaining how adoption works, and an online application that goes straight to the rescue team.":
-    "Un site public qui présente les chiens à adopter, explique le déroulement de l'adoption, et propose un formulaire en ligne qui arrive directement à l'équipe du refuge.",
-  "Visit the site →": "Visiter le site →",
-  "The Hope Consultancy homepage: a Book on WhatsApp button and the travel services they offer":
-    "La page d'accueil de Hope Consultancy : un bouton pour réserver sur WhatsApp et les services de voyage proposés",
-  "Travel agency · Bilingual website": "Agence de voyage · Site bilingue",
-  "A travel and visa agency with offices in Buea, Douala and Yaoundé.":
-    "Une agence de voyage et de visas avec des bureaux à Buea, Douala et Yaoundé.",
-  "An English and French site for flights, car rental, hotels, visa and scholarship help. A booking form opens WhatsApp with the request ready to send, so nothing is stored on the website.":
-    "Un site en anglais et en français pour les billets d'avion, la location de voitures, les hôtels, l'aide aux visas et aux bourses. Un formulaire de réservation ouvre WhatsApp avec la demande prête à envoyer, donc rien n'est enregistré sur le site.",
-  "The 3D shirt designer: a black T-shirt with the H@rts logo, a colour picker and an upload button":
-    "Le créateur de t-shirts en 3D : un t-shirt noir avec le logo H@rts, un sélecteur de couleur et un bouton d'import",
-  "Custom printing · 3D web app": "Impression personnalisée · Application web 3D",
-  "3D Shirt Designer": "Créateur de t-shirts 3D",
-  "People who want to see their own design on a shirt before it is printed.":
-    "Ceux qui veulent voir leur propre design sur un t-shirt avant l'impression.",
-  "A browser tool that shows the shirt in 3D. Pick its colour, upload an image as a logo or a full print, and download the design.":
-    "Un outil dans le navigateur qui montre le t-shirt en 3D. Choisissez sa couleur, importez une image en logo ou en impression complète, et téléchargez le design.",
-  "Try it →": "L'essayer →",
-  "Worked with us? <a href=\"reviews.html\">Leave a review →</a>": "Vous avez travaillé avec nous ? <a href=\"reviews.html\">Laissez un avis →</a>",
 
-  "06 · Pricing": "06 · Tarifs",
+  "05 · Pricing": "05 · Tarifs",
   "Two decisions, not a pricing matrix.": "Deux décisions, pas une grille tarifaire.",
   "First we build it. Then you decide whether we look after it. Most clients take both, and the second one can start at launch.":
     "D'abord nous le construisons. Ensuite vous décidez si nous en assurons le suivi. La plupart des clients prennent les deux, et le suivi peut commencer au lancement.",
@@ -275,7 +227,7 @@ window.HARTS_I18N.fr = {
   "Prices in USD. Local billing available in XAF by Mobile Money or Orange Money. A retainer is optional and can start at launch.":
     "Prix en dollars américains (USD). Facturation locale possible en XAF par MTN Mobile Money ou Orange Money. Le contrat de suivi est facultatif et peut commencer au lancement.",
 
-  "07 · Questions": "07 · Questions",
+  "06 · Questions": "06 · Questions",
   "What people ask before they buy.": "Ce qu'on nous demande avant d'acheter.",
   "Do I need a web app, a chatbot, or both?": "Ai-je besoin d'une application web, d'un chatbot, ou des deux ?",
   "If your team is losing track of orders, stock or payments, start with the web app. If customers wait too long for answers, start with the chatbot. If both are true, we build the app first and the bot on top of it, so it answers from real records. We scope before we sell and will tell you which one you actually need.":
@@ -296,7 +248,7 @@ window.HARTS_I18N.fr = {
   "Builds start at $300 and are quoted per project against milestones you approve. Care is $125 a month and optional. You will have the number before any work starts.":
     "Les créations commencent à $300 et sont chiffrées projet par projet, par étapes que vous validez. Le suivi coûte $125 par mois et reste facultatif. Vous avez le chiffre avant que le travail commence.",
 
-  "08 · Who we are": "08 · Qui nous sommes",
+  "07 · Who we are": "07 · Qui nous sommes",
   "A virtual office that builds in any language. Web apps and chatbots are what we do.":
     "Un bureau virtuel qui crée dans toutes les langues. Les applications web et les chatbots, c'est notre métier.",
   "We build for businesses and networks around the world, in whatever language their customers speak, and we stay on the line after launch. Our own team works with you in English or French. There is no office to visit: we work remotely from Douala, Cameroon, and meet by appointment.":
@@ -305,7 +257,7 @@ window.HARTS_I18N.fr = {
   "Any language": "Toutes les langues",
   "Virtual office · by appointment": "Bureau virtuel · sur rendez-vous",
 
-  "09 · Get a quote": "09 · Demander un devis",
+  "08 · Get a quote": "08 · Demander un devis",
   "Tell us what you need built.": "Dites-nous ce que vous voulez construire.",
   "Describe the system you need, or the conversations you want answered. We reply within one business day with a scoped approach and a clear price.":
     "Décrivez le système dont vous avez besoin, ou les conversations auxquelles vous voulez répondre. Nous répondons sous un jour ouvré avec une approche cadrée et un prix clair.",

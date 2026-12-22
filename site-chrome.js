@@ -22,6 +22,8 @@
   var PHONE = '+237 622 341 343';
   var PHONE_E164 = '+237622341343';   // tel: / wa.me form (no spaces)
   var EMAIL = 'support@hartsdigitalhub.com';
+  var GITHUB = 'https://github.com/halley001';
+  var GITLAB = 'https://gitlab.com/halleymail100';
   var FOUNDED = 2024;   // company start year — footer shows FOUNDED–present
 
   // Primary navigation. `key` matches <body data-page="…"> for active state.
@@ -30,7 +32,6 @@
   var NAV = [
     { label: 'Web apps',       href: '/#web-apps',       key: 'web-apps' },
     { label: 'Chatbots',       href: '/#chatbots',       key: 'chatbots' },
-    { label: 'Work',           href: '/#work',           key: 'work' },
     { label: 'Pricing',        href: '/#pricing',        key: 'pricing' },
     { label: 'Shop',           href: '/shop.html',       key: 'shop', shop: true },
     { label: 'Build log',      href: 'insights.html',    key: 'insights' }
@@ -48,7 +49,6 @@
     { label: 'Home',               href: '/' },
     { label: 'Web apps',           href: '/#web-apps' },
     { label: 'Chatbots',           href: '/#chatbots' },
-    { label: 'Work',               href: '/#work' },
     { label: 'Pricing',            href: '/#pricing' },
     { label: 'Shop',               href: '/shop.html', shop: true },
     { label: 'Build log',          href: 'insights.html' },
@@ -129,6 +129,8 @@
         '<a href="mailto:' + EMAIL + '">' + EMAIL + '</a>' +
         '<a href="tel:' + PHONE_E164 + '">' + PHONE + '</a>' +
         '<a href="https://wa.me/' + PHONE_E164.replace('+', '') + '" target="_blank" rel="noopener">' + t('WhatsApp us') + '</a>' +
+        '<a href="' + GITHUB + '" target="_blank" rel="noopener">GitHub</a>' +
+        '<a href="' + GITLAB + '" target="_blank" rel="noopener">GitLab</a>' +
         '<span>' + t('Virtual office &middot; Clients worldwide &middot; Based in Douala, Cameroon &middot; Meetings by appointment only') + '</span>' +
       '</address>' +
       '<div>&copy; ' + years + ' H@rts &middot; ' + t('All rights reserved.') + '</div>';

@@ -88,6 +88,10 @@ team checks it and messages the buyer on WhatsApp.
 
 Do not invent results, figures or other clients beyond these.
 
+Our code profiles are public: https://github.com/halley001 and
+https://gitlab.com/halleymail100. Client code is private, so never promise it
+is there to read.
+
 We do **not** build native app-store mobile apps. When someone asks for "an
 app", it is almost always a website, a web app or a WhatsApp bot — find out
 which before recommending anything.
