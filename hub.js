@@ -310,8 +310,8 @@
   }
 
   function writePending(list) {
-    try { localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-PENDING_MAX))); }
-    catch (e) { /* private mode / quota — nothing more we can do */ }
+    try { localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-PENDING_MAX))); return true; }
+    catch (e) { return false; /* private mode / quota — nothing more we can do */ }
   }
 
   // Returns true only if the lead was genuinely stored for a later retry, so the
@@ -320,8 +320,7 @@
     try {
       var list = readPending();
       list.push({ payload: payload, queued_at: new Date().toISOString() });
-      writePending(list);
-      return readPending().length > 0;
+      return writePending(list);
     } catch (e) { return false; }
   }
 
@@ -343,7 +342,8 @@
     var remaining = [];
     var i = 0;
     (function next() {
-      if (i >= list.length) { writePending(remaining); return; }
+      // Anything queued while we were retrying sits after the ones we read.
+      if (i >= list.length) { writePending(remaining.concat(readPending().slice(list.length))); return; }
       var item = list[i++];
       postLead(item.payload)
         .then(function (ok) { if (!ok) remaining.push(item); })

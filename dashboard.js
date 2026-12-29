@@ -517,15 +517,31 @@ function showFinalExamResult(score, total) {
 
 async function completeLesson() {
   if (!currentModule) return;
+  // Already saved: the trainee is only reviewing, so there is nothing to send.
+  if (completedIds().includes(currentModule)) { closeLesson(); return; }
   if (currentModule === FINAL_ID && quizScore < Math.ceil(lessons[FINAL_ID].quiz.length * PASS_PCT / 100)) return;
   const moduleJustCompleted = currentModule;
 
-  const r = await apiFetch('/api/trainee/progress', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ module: moduleJustCompleted })
-  });
-  if (r.ok) profile = await r.json();
+  // Mark it complete only once the server has it. Showing it as done after a
+  // failed save lost the trainee's progress on the next visit.
+  const doneBtn = document.getElementById('lesson-complete-btn');
+  const label = doneBtn.innerHTML;
+  doneBtn.disabled = true;
+  let saved = false;
+  try {
+    const r = await apiFetch('/api/trainee/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ module: moduleJustCompleted })
+    });
+    if (r.ok) { profile = await r.json(); saved = true; }
+  } catch (e) { /* offline: handled below */ }
+  doneBtn.disabled = false;
+  doneBtn.innerHTML = label;
+  if (!saved) {
+    alert('Your progress could not be saved. Check your connection and press "Mark as Complete" again.');
+    return;
+  }
 
   const card = document.querySelector(`[data-module="${moduleJustCompleted}"]`);
   if (card) { card.classList.add('completed'); const btn = card.querySelector('.tr-module-btn'); if (btn) btn.textContent = 'Review'; }
@@ -660,7 +676,8 @@ function generateCertificate() {
     a.href = url;
     a.download = `Harts-Git-GitHub-Certificate-${name.replace(/\s+/g, '-')}.png`;
     a.click();
-    URL.revokeObjectURL(url);
+    // Not at once: some browsers have not started reading the file yet.
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   });
 }
 

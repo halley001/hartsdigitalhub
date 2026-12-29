@@ -381,8 +381,12 @@ window.HARTS_I18N.fr = {
   "Still waiting for confirmation": "Toujours en attente de confirmation",
   "We have not had a confirmation from Stripe yet. If you paid, there is nothing more to do: our team checks it and messages you on WhatsApp. If you did not finish paying, you can try again.":
     "Nous n'avons pas encore reçu la confirmation de Stripe. Si vous avez payé, vous n'avez rien d'autre à faire : notre équipe vérifie et vous écrit sur WhatsApp. Si vous n'avez pas terminé le paiement, vous pouvez réessayer.",
-  "Prices are set and charged in US dollars, by card through Stripe. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.":
-    "Les prix sont fixés et débités en dollars américains, par carte via Stripe. Les produits masqués restent enregistrés mais n'apparaissent pas dans la boutique. Il n'y a pas de suppression, pour que les commandes passées pointent toujours vers un vrai produit.",
+  "Your sign-in has expired. Sign in again, then add the photo.":
+    "Votre connexion a expiré. Reconnectez-vous, puis ajoutez la photo.",
+  "That sign-in link has expired or was already used. Request a new one.":
+    "Ce lien de connexion a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
+  "Prices are set and charged in US dollars, and buyers order on WhatsApp or pay by card when Stripe is set up. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.":
+    "Les prix sont fixés et débités en dollars américains, et les acheteurs commandent sur WhatsApp ou paient par carte quand Stripe est configuré. Les produits masqués restent enregistrés mais n'apparaissent pas dans la boutique. Il n'y a pas de suppression, pour que les commandes passées pointent toujours vers un vrai produit.",
   "<input type=\"radio\" name=\"delivery_method\" value=\"delivery\" checked=\"\"> Delivery in Cameroon": "<input type=\"radio\" name=\"delivery_method\" value=\"delivery\" checked=\"\"> Livraison au Cameroun",
   "<input type=\"radio\" name=\"delivery_method\" value=\"pickup\"> Pickup in Douala by appointment": "<input type=\"radio\" name=\"delivery_method\" value=\"pickup\"> Retrait à Douala sur rendez-vous",
   "City": "Ville",

@@ -35,7 +35,10 @@ function timeoutSignal() {
 // a Telegram push notification on a phone, which is where this actually gets seen.
 function formatLead(lead) {
   const line = (label, value) => (value ? `${label}: ${value}\n` : '');
-  const where = lead.source === 'website-lead' ? 'Website quote form' : 'AI assistant chat';
+  const where = {
+    'website-lead': 'Website quote form',
+    'shop-whatsapp': 'Shop order (the buyer was sent to WhatsApp)'
+  }[lead.source] || 'AI assistant chat';
 
   return (
     `NEW LEAD — ${where}\n\n` +

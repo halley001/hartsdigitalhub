@@ -9,7 +9,10 @@ export function parseCookies(req) {
     if (idx === -1) return;
     const key = pair.slice(0, idx).trim();
     const val = pair.slice(idx + 1).trim();
-    if (key) out[key] = decodeURIComponent(val);
+    if (!key) return;
+    // Another script's cookie can hold a stray '%'. That must not fail the
+    // whole request, so an undecodable value is kept as it is.
+    try { out[key] = decodeURIComponent(val); } catch { out[key] = val; }
   });
   return out;
 }

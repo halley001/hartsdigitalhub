@@ -282,11 +282,20 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { messages, lang = 'en', memory } = req.body || {};
+  const { messages: rawMessages, lang = 'en', memory } = req.body || {};
 
-  if (!messages || !Array.isArray(messages)) {
+  if (!Array.isArray(rawMessages)) {
     return res.status(400).json({ error: 'Invalid messages' });
   }
+
+  // The list comes from the browser: keep only real turns (never a 'system'
+  // one), and cap how many and how long, since every character is paid for.
+  const messages = rawMessages
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') &&
+      typeof m.content === 'string' && m.content.trim())
+    .slice(-12)
+    .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+  if (!messages.length) return res.status(400).json({ error: 'Invalid messages' });
 
   const lastUser = [...messages].reverse().find(m => m && m.role === 'user');
   const question = lastUser && typeof lastUser.content === 'string' ? lastUser.content : '';

@@ -43,7 +43,9 @@ function normalizePhone(raw) {
 
 async function handleProductOrder(req, res) {
   if (!supabaseConfigured()) return res.status(500).json({ error: 'Payment store not configured' });
-  if (!stripe.configured()) {
+  // Without the webhook secret no payment could ever be confirmed, so the
+  // checkout stays closed until both are set (the shop hides it too).
+  if (!stripe.configured() || !stripe.webhookConfigured()) {
     return res.status(503).json({
       error: 'Card payments are not available yet. Message us on WhatsApp to order.',
       code: 'provider_unavailable'

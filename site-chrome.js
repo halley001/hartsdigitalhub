@@ -187,7 +187,10 @@
         toggle.setAttribute('aria-expanded', header.classList.contains('menu-open'));
       });
       header.querySelectorAll('.hub-nav-link, .hub-cta').forEach(function (a) {
-        a.addEventListener('click', function () { header.classList.remove('menu-open'); });
+        a.addEventListener('click', function () {
+          header.classList.remove('menu-open');
+          toggle.setAttribute('aria-expanded', 'false');
+        });
       });
     }
 

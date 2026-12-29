@@ -371,7 +371,7 @@ async function hydrateCatalogFromKB() {
 const KNOWLEDGE = {
   en: {
     welcome: I18N.en['chat.welcome'],
-    services: 'We build custom websites, mobile apps, e-commerce stores, and other digital services for small businesses in Cameroon. This includes professional design for logos, flyers, business cards, branding materials, social media management, Google Business optimization, WhatsApp Business setup, and digital marketing. We handle everything from concept to launch and ongoing support — no technical skills required from you.',
+    services: 'We build custom websites, web apps, AI chatbots, e-commerce stores, and other digital services for small businesses in Cameroon. This includes professional design for logos, flyers, business cards, branding materials, social media management, Google Business optimization, WhatsApp Business setup, and digital marketing. We handle everything from concept to launch and ongoing support — no technical skills required from you.',
     upgrade: 'Yes, you can upgrade your package or add services (like app development or extra design work) at any time. We make the transition smooth.',
     technical: 'No technical skills are required at all. We handle design, development, content, launch, and ongoing support. You just share your vision and approve the work.',
     timeline: 'Simple websites and branding projects (logos, flyers) are typically ready in 5–10 days. Full websites or apps usually take 2–4 weeks depending on complexity and how quickly you provide content.',
@@ -391,7 +391,7 @@ const KNOWLEDGE = {
   },
   fr: {
     welcome: I18N.fr['chat.welcome'],
-    services: 'Nous créons des sites web personnalisés, des applications mobiles, des boutiques en ligne et d\'autres services numériques pour les petites entreprises au Cameroun. Cela inclut la conception professionnelle de logos, flyers, cartes de visite, supports de branding, gestion des réseaux sociaux, optimisation Google Business, configuration WhatsApp Business et marketing digital. Nous gérons tout du concept au lancement et au support continu — aucune compétence technique requise de votre part.',
+    services: 'Nous créons des sites web personnalisés, des applications web, des chatbots IA, des boutiques en ligne et d\'autres services numériques pour les petites entreprises au Cameroun. Cela inclut la conception professionnelle de logos, flyers, cartes de visite, supports de branding, gestion des réseaux sociaux, optimisation Google Business, configuration WhatsApp Business et marketing digital. Nous gérons tout du concept au lancement et au support continu — aucune compétence technique requise de votre part.',
     upgrade: 'Oui, vous pouvez passer à un forfait supérieur ou ajouter des services (comme le développement d\'applications ou du design supplémentaire) à tout moment. Nous assurons une transition fluide.',
     technical: 'Aucune compétence technique n\'est nécessaire. Nous nous occupons de la conception, du développement, du contenu, du lancement et du support continu. Vous partagez simplement votre vision et validez le travail.',
     timeline: 'Les sites simples et les projets de branding (logos, flyers) sont généralement prêts en 5 à 10 jours. Les sites complets ou les applications prennent généralement 2 à 4 semaines selon la complexité et la rapidité avec laquelle vous fournissez le contenu.',
@@ -509,7 +509,13 @@ function saveMemory() {
 function forgetMemory() {
   mem = blankMemory();
   memIsReturning = false;
-  try { localStorage.removeItem(MEM_KEY); } catch (e) { /* nothing to remove */ }
+  awaitingResume = false;
+  // Leads and reviews kept on this device hold the visitor's name and phone, so
+  // "forget me" has to clear them as well.
+  try {
+    [MEM_KEY, 'harts_leads', 'harts_reviews', 'harts_pending_leads']
+      .forEach(function (key) { localStorage.removeItem(key); });
+  } catch (e) { /* nothing to remove */ }
 }
 
 function memStrip(text) {
@@ -1456,9 +1462,12 @@ function getBotResponse(rawText, lang = currentLang) {
 
   // ── Payment / MoMo ───────────────────────────────────────────
   if (/(payment|paiement|momo|orange money|bank transfer|how.*pay|comment.*payer|how do i pay|moyen de paiement)/i.test(text)) {
-    // If they've already picked a package and shared details, connect them to the
-    // team to finish + confirm payment (a real person verifies it).
-    if (selectedPackage && leadContext.name) return doHandoff(lang, true);
+    // If they've already picked a package and shared ALL their details, connect
+    // them to the team to finish + confirm payment (a real person verifies it).
+    // With details still missing, answer the question and let the form go on.
+    if (selectedPackage && leadContext.name && leadContext.business && leadContext.phone && leadContext.city) {
+      return doHandoff(lang, true);
+    }
     if (/momo/i.test(text)) return { text: k.momo };
     return { text: k.payment };
   }
@@ -1569,7 +1578,8 @@ function formatPackage(key, lang) {
   let html = `<strong>${name}</strong><br>`;
   html += `${setup} + ${price}<br><br>`;
   html += `${desc}<br><br>`;
-  html += `<strong>Included:</strong><br>`;
+  const fr = lang === 'fr';
+  html += `<strong>${fr ? 'Inclus :' : 'Included:'}</strong><br>`;
   feats.forEach(f => html += `• ${f}<br>`);
 
   // Dynamic payment summary
@@ -1577,13 +1587,21 @@ function formatPackage(key, lang) {
   html += `<br>${paymentSummary}<br>`;
 
   if (pkg.installment) {
-    html += `→ You can split the yearly fee into 2-3 interest-free MoMo installments.<br>`;
+    html += fr
+      ? `→ Vous pouvez régler le forfait annuel en 2 ou 3 versements MoMo sans intérêts.<br>`
+      : `→ You can split the yearly fee into 2-3 interest-free MoMo installments.<br>`;
   }
 
-  if (key === 'growth') html += `<br><strong>Most popular package</strong><br>`;
-  if (key === 'build_only') html += `<br>Great lower-commitment option — one-time payment, no recurring fees.<br>`;
+  if (key === 'growth') html += `<br><strong>${fr ? 'Le forfait le plus choisi' : 'Most popular package'}</strong><br>`;
+  if (key === 'build_only') {
+    html += fr
+      ? `<br>Une option avec moins d'engagement : un seul paiement, aucun frais récurrent.<br>`
+      : `<br>Great lower-commitment option — one-time payment, no recurring fees.<br>`;
+  }
 
-  html += `<br>Ready to move forward, or want to compare / see exact payment options?`;
+  html += fr
+    ? `<br>On avance, ou vous préférez comparer ou voir les options de paiement ?`
+    : `<br>Ready to move forward, or want to compare / see exact payment options?`;
   
   return html; // Will be rendered as HTML in the bubble
 }
@@ -1805,8 +1823,13 @@ function handleLeadCollection(rawText, lang) {
     const field = awaitingLeadField;
     const savedField = awaitingLeadField;
     awaitingLeadField = null;
+    // Asking about another package mid-order is a question, not a change of
+    // order, so the package being ordered is put back afterwards.
+    const savedPackage = selectedPackage, savedInferred = packageInferred, savedStage = currentStage;
     const response = getBotResponse(rawText, lang);
     awaitingLeadField = savedField;
+    selectedPackage = savedPackage; packageInferred = savedInferred; currentStage = savedStage;
+    lang = currentLang;   // the question itself may have switched the language
     const resumePrompt = {
       name: lang === 'fr' ? '\n\nCela dit, pour continuer votre inscription, quel est votre nom complet ?' : '\n\nThat said, to continue setting things up — what\'s your full name?',
       business: lang === 'fr' ? '\n\nEt pour continuer, quel est le nom de votre activité ?' : '\n\nAnd to continue — what\'s the name of your business?',
@@ -1815,7 +1838,17 @@ function handleLeadCollection(rawText, lang) {
       confirm_known: lang === 'fr' ? '\n\nCela dit — les infos qu\'on a de vous sont toujours bonnes ?' : '\n\nThat said — are the details we have for you still right?',
       payment_pref: lang === 'fr' ? '\n\nEt pour le paiement du forfait annuel, vous préférez en une fois ou en 2-3 versements sans intérêts ?' : '\n\nAnd for the yearly fee — pay in full or in 2-3 interest-free installments?'
     }[field] || '';
-    return { text: (response.text || '') + resumePrompt };
+    // Package cards and formatted answers must keep their formatting. Dropping
+    // it here showed "how much is Starter?" as an empty answer.
+    const cards = response.multiPackage
+      ? ['starter', 'essential', 'growth', 'pro'].map(key => formatPackage(key, lang)).join('<br><br>')
+      : (response.packageHTML || '');
+    if (!cards && !response.isHTML) return { text: (response.text || '') + resumePrompt };
+    const intro = response.text ? (response.isHTML ? response.text : escapeHTML(response.text)) : '';
+    return {
+      isHTML: true,
+      text: [intro, cards].filter(Boolean).join('<br><br>') + escapeHTML(resumePrompt).replace(/\n/g, '<br>')
+    };
   }
 
   // Confirming details we already held from a previous conversation.
@@ -2074,7 +2107,8 @@ function updateUserProfileFromText(text, lang) {
     if (lower.includes('client') || lower.includes('customers') || lower.includes('visibilité')) userProfile.mainGoal = 'more customers';
     else if (lower.includes('vendre') || lower.includes('sell') || lower.includes('e-commerce') || lower.includes('online sales')) userProfile.mainGoal = 'online sales';
     else if (lower.includes('logo') || lower.includes('flyer') || lower.includes('branding') || lower.includes('marque')) userProfile.mainGoal = 'professional branding';
-    else if (lower.includes('app') || lower.includes('application') || lower.includes('mobile')) userProfile.mainGoal = 'mobile app';
+    // Whole words only: "app" is also inside "WhatsApp", "happen" and "apply".
+    else if (/\b(apps?|applications?|mobile)\b/.test(lower)) userProfile.mainGoal = 'mobile app';
   }
 
   if (JSON.stringify(userProfile) !== beforeProfile) {
@@ -2118,7 +2152,7 @@ function generateConversationSummary(lang = currentLang) {
   if (userProfile.businessType || userProfile.location || userProfile.mainGoal) {
     let bizStr = '';
     if (userProfile.businessType) bizStr += userProfile.businessType;
-    if (userProfile.location) bizStr += (bizStr ? ' à ' : '') + userProfile.location;
+    if (userProfile.location) bizStr += (bizStr ? (lang === 'fr' ? ' à ' : ' in ') : '') + userProfile.location;
     if (userProfile.mainGoal) bizStr += (bizStr ? ' — ' : '') + userProfile.mainGoal;
     parts.push(lang === 'fr' ? `Votre activité : ${bizStr}.` : `Your business: ${bizStr}.`);
   }
@@ -2128,7 +2162,9 @@ function generateConversationSummary(lang = currentLang) {
     const pkgName = pkg.name[lang] || pkg.name.en;
     let pkgStr = pkgName;
     if (selectedPayment) {
-      pkgStr += ` (${selectedPayment === 'installments' ? 'versements' : 'complet'})`;
+      pkgStr += selectedPayment === 'installments'
+        ? (lang === 'fr' ? ' (versements)' : ' (installments)')
+        : (lang === 'fr' ? ' (complet)' : ' (in full)');
     }
     parts.push(lang === 'fr' ? `Intérêt principal : ${pkgStr}.` : `Main interest: ${pkgStr}.`);
   }
@@ -2160,6 +2196,13 @@ function calculatePaymentDetails(pkgKey, paymentType, lang = currentLang) {
   const yearly = yearlyMatch ? parseInt(yearlyMatch[0].replace(/[\s,]/g, '')) : 0;
   const firstYearTotal = setup + yearly;
   const d = (n) => '$' + n.toLocaleString('en-US'); // USD formatter
+
+  // A one-time build has no yearly fee, so "then $0/year" would be nonsense.
+  if (!yearly) {
+    return lang === 'fr'
+      ? `Paiement unique : ${d(setup)}, sans frais récurrents.`
+      : `One-time payment: ${d(setup)}, no recurring fees.`;
+  }
 
   if (paymentType === 'installments') {
     const parts = 3;
@@ -2210,25 +2253,17 @@ function doHandoff(lang, withDetails = false) {
   window.open(url, '_blank');
 
   // Order handed to a human. Payment is verified + confirmed by the team on
-  // WhatsApp — the bot never auto-confirms payment.
-  if (currentStage === 'payment') {
-    currentStage = 'handoff';
-    setTimeout(() => {
-      addMessage('bot', lang === 'fr'
-        ? 'Message envoyé. Notre équipe va confirmer le montant et finaliser le paiement avec vous sur WhatsApp, puis démarrer votre projet.'
-        : 'Message sent. Our team will confirm the amount and complete the payment with you on WhatsApp, then start your project.');
-    }, 1400);
-  }
+  // WhatsApp — the bot never auto-confirms payment. The reply returned below is
+  // the only confirmation: a second, timed "Message sent" used to land before it
+  // and claimed a message had gone that the visitor still has to send.
+  if (currentStage === 'payment') currentStage = 'handoff';
 
   leadContext = {};
   awaitingLeadField = null;
 
   // `action` is what stops sendMessage's LLM gate from discarding this. Without
   // it, the confirmation at the end of a completed lead flow was replaced by a
-  // generic LLM reply — the visitor got a WhatsApp popup, no explanation of it,
-  // and then a "Message sent" follow-up 1.4s later referring to a message they
-  // were never told about. Note that currentStage is 'handoff' by this point, so
-  // the gate's currentStage !== 'payment' check does not cover it.
+  // generic LLM reply and the visitor got a WhatsApp popup with no explanation.
   return {
     action: 'handoff',
     text: withDetails
@@ -2294,6 +2329,11 @@ function initLangToggle() {
   });
 }
 
+function escapeHTML(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 // ── Chat UI Core ──────────────────────────────────────────────
 function addMessage(role, text, isHTML = false) {
   const chat = document.getElementById('chat-messages');
@@ -2308,8 +2348,9 @@ function addMessage(role, text, isHTML = false) {
   if (isHTML) {
     bubble.innerHTML = text;
   } else {
-    // Preserve line breaks for clean multi-line user inputs (e.g. business details, review comments)
-    bubble.innerHTML = text.replace(/\n/g, '<br>');
+    // Plain text: what the visitor typed, or what the AI model wrote. Escaped,
+    // so it can never become markup on the page; only line breaks are kept.
+    bubble.innerHTML = escapeHTML(text).replace(/\n/g, '<br>');
   }
 
   // Add subtle timestamp (useful for the payment instructions + review stages)

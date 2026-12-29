@@ -26,6 +26,33 @@
     }
   }
 
+  /* A lead app.js could not deliver waits in this host's localStorage. Neither
+     hub.js nor cinematic.js runs here, so this page retries its own. */
+  (function flushPendingLeads() {
+    var KEY = 'harts_pending_leads';
+    function read() {
+      try { var l = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+    }
+    var list = read();
+    if (!list.length || !window.fetch) return;
+    var remaining = [], i = 0;
+    (function next() {
+      if (i >= list.length) {
+        try { localStorage.setItem(KEY, JSON.stringify(remaining.concat(read().slice(list.length)))); } catch (e) {}
+        return;
+      }
+      var item = list[i++];
+      fetch('/api/lead', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item.payload)
+      })
+        .then(function (r) { if (!r.ok) remaining.push(item); })
+        .catch(function () { remaining.push(item); })
+        .then(next);
+    })();
+  })();
+
   /* the dust, as on the homepage: slow, monochrome, paused when hidden */
   (function dust() {
     var cv = document.getElementById('dust');

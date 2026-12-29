@@ -57,7 +57,7 @@
     var p = new URLSearchParams(location.hash.slice(1));
     var at = p.get('access_token'), rt = p.get('refresh_token');
     var exp = Number(p.get('expires_in')) || 3600;
-    history.replaceState(null, '', location.pathname + location.search);
+    if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
     if (at && rt) setSession({ at: at, rt: rt, exp: Date.now() + exp * 1000 });
   }
 
@@ -69,13 +69,18 @@
       headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
       body: JSON.stringify({ refresh_token: s.rt })
     })
-      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (r) {
+        // Supabase being busy or down says nothing about the session: keep it.
+        if (r.status === 429 || r.status >= 500) throw new Error('HTTP ' + r.status);
+        return r.ok ? r.json() : null;
+      })
       .then(function (d) {
         if (!d || !d.access_token) { setSession(null); return null; }
         setSession({ at: d.access_token, rt: d.refresh_token, exp: Date.now() + (Number(d.expires_in) || 3600) * 1000 });
         return memSession;
-      })
-      .catch(function () { return null; });
+      });
+    // A failed connection rejects, and the caller says "try again". Only a
+    // refused token signs the person out.
   }
 
   function token() {
@@ -155,6 +160,7 @@
   }
 
   function load() {
+    $('adm-loading').textContent = t('Loading…');
     show('loading');
     api('GET').then(function (res) {
       if (res.status === 401) { setSession(null); show('signin'); return; }
@@ -171,7 +177,7 @@
       }
       state.products = res.data.products || [];
       $('adm-who').textContent = res.data.email || '';
-      $('adm-note').textContent = t('Prices are set and charged in US dollars, by card through Stripe. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.');
+      $('adm-note').textContent = t('Prices are set and charged in US dollars, and buyers order on WhatsApp or pay by card when Stripe is set up. Hidden products stay in the records but are not shown in the shop. There is no delete, so past orders always point to a real product.');
       render();
       show('app');
     }).catch(function () {
@@ -397,6 +403,7 @@
     resize(file)
       .then(function (b64) { return api('POST', { action: 'image', sku: state.editing.sku, type: 'image/jpeg', data: b64 }); })
       .then(function (res) {
+        if (res.status === 401) { note.textContent = t('Your sign-in has expired. Sign in again, then add the photo.'); return; }
         if (res.status !== 200) { note.textContent = t(res.data.error || 'The photo could not be uploaded.'); return; }
         upsertLocal(res.data.product);
         state.editing = res.data.product;
@@ -429,8 +436,13 @@
     $('f-photo-btn').addEventListener('click', function () { $('f-photo').click(); });
     $('f-photo').addEventListener('change', uploadPhoto);
 
+    // An expired or already used link comes back as #error=… instead.
+    var badLink = /[#&]error(_code|_description)?=/.test(location.hash);
+    if (badLink && history.replaceState) history.replaceState(null, '', location.pathname + location.search);
     takeSessionFromHash();
-    if (memSession) load(); else show('signin');
+    if (memSession) { load(); return; }
+    show('signin');
+    if (badLink) $('adm-signin-error').textContent = t('That sign-in link has expired or was already used. Request a new one.');
   }
 
   if (document.readyState !== 'loading') init();

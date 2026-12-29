@@ -104,7 +104,12 @@ export function logChatTurn(entry) {
     err: row.error
   }));
 
-  return writeToSupabase(row).catch(err => {
+  const done = writeToSupabase(row).catch(err => {
     console.warn('[chat-ai] log sink error:', err.message);
   });
+  // Nobody waits for this, and Vercel can freeze the function as soon as the
+  // reply is sent. waitUntil keeps it alive until the row is written (the same
+  // call @vercel/functions makes; absent outside Vercel).
+  globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(done);
+  return done;
 }

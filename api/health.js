@@ -66,7 +66,8 @@ export default async function handler(req, res) {
     catch (e) { checks.stripe = 'fail (key rejected)'; }
   }
 
-  // Healthy = database up and Stripe working.
-  const allGood = checks.supabase === 'ok' && checks.stripe === 'ok';
+  // Healthy = database up, and Stripe working or deliberately not set up (the
+  // shop then takes orders on WhatsApp only).
+  const allGood = checks.supabase === 'ok' && (checks.stripe === 'ok' || checks.stripe === 'not configured');
   return res.status(allGood ? 200 : 503).json({ ok: allGood, env, checks });
 }

@@ -761,14 +761,13 @@
       try { return JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch (e) { return []; }
     }
     function writePending(list) {
-      try { localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-PENDING_MAX))); } catch (e) {}
+      try { localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-PENDING_MAX))); return true; } catch (e) { return false; }
     }
     function queueLead(payload) {
       try {
         var list = readPending();
         list.push({ payload: payload, queued_at: new Date().toISOString() });
-        writePending(list);
-        return readPending().length > 0;
+        return writePending(list);
       } catch (e) { return false; }
     }
     function postLead(payload) {
@@ -785,7 +784,8 @@
       if (!list.length) return;
       var remaining = [], i = 0;
       (function next() {
-        if (i >= list.length) { writePending(remaining); return; }
+        /* anything queued while we were retrying sits after the ones we read */
+        if (i >= list.length) { writePending(remaining.concat(readPending().slice(list.length))); return; }
         var item = list[i++];
         postLead(item.payload)
           .then(function (sent) { if (!sent) remaining.push(item); })
@@ -837,13 +837,23 @@
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var invalid = false;
+      if (form.classList.contains('is-sending')) return; /* Enter pressed twice */
+      var firstBad = null;
       ['name', 'email'].forEach(function (n) {
         var f = form.elements[n];
-        if (!f.value.trim()) { invalid = true; f.style.borderColor = '#fff'; if (!invalid) f.focus(); }
+        var val = f.value.trim();
+        var bad = !val || (n === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val));
+        f.style.borderColor = bad ? '#fff' : '';
+        if (bad) f.setAttribute('aria-invalid', 'true'); else f.removeAttribute('aria-invalid');
+        if (bad && !firstBad) firstBad = f;
       });
-      if (invalid) {
-        if (note) note.textContent = tr('A name and an email are enough. We reply to the email.');
+      if (firstBad) {
+        if (note) {
+          note.textContent = firstBad.value.trim()
+            ? tr('Please enter a valid email.')
+            : tr('A name and an email are enough. We reply to the email.');
+        }
+        firstBad.focus();
         return;
       }
 

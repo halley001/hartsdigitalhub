@@ -90,6 +90,12 @@
   }
 
   async function handleMagicLinkCallback() {
+    // An expired or already used link comes back as #error=… instead of a session.
+    if (/[#&]error(_code|_description)?=/.test(location.hash)) {
+      history.replaceState(null, '', location.pathname);
+      document.getElementById('login-error').textContent = 'That sign-in link has expired or was already used. Please request a new one.';
+      return false;
+    }
     if (!location.hash.includes('access_token')) return false;
     const params = new URLSearchParams(location.hash.slice(1));
     const access_token = params.get('access_token');

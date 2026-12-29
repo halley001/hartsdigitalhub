@@ -43,10 +43,12 @@ export default async function handler(req, res) {
     });
     const updated = Array.isArray(rows) ? rows[0] : rows;
 
-    sbInsert('leads', {
+    // Awaited: Vercel can freeze the function once the response is sent, and
+    // the enrolment would be lost. A failure still does not block the trainee.
+    await sbInsert('leads', {
       name, phone,
       package: 'training-git-github',
-      summary: `Git & GitHub course enrolment (dashboard) | Email: ${user.email} | Country: ${country}`,
+      summary: `Git & GitHub course enrolment (dashboard) | Email: ${user.email} | Country: ${country || 'not given'}`,
       lang: 'en',
       source: 'training-git-github'
     }).catch(err => console.error('Non-fatal: lead insert failed', err));

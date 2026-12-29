@@ -96,6 +96,8 @@
       .catch(function (e) {
         console.warn('shop: catalog unavailable', e);
         showEmpty(t('The shop is unavailable right now'), t('Please try again in a few minutes, or message us on WhatsApp and we will tell you what we have.'));
+        // A buyer coming back from Stripe still needs their payment status.
+        resumeReturn();
       });
   }
 
