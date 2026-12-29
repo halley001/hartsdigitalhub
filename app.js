@@ -372,7 +372,7 @@ const KNOWLEDGE = {
   en: {
     welcome: I18N.en['chat.welcome'],
     services: 'We build custom websites, web apps, AI chatbots, e-commerce stores, and other digital services for small businesses in Cameroon. This includes professional design for logos, flyers, business cards, branding materials, social media management, Google Business optimization, WhatsApp Business setup, and digital marketing. We handle everything from concept to launch and ongoing support — no technical skills required from you.',
-    upgrade: 'Yes, you can upgrade your package or add services (like app development or extra design work) at any time. We make the transition smooth.',
+    upgrade: 'Yes, you can upgrade your package or add services (like web app development or extra design work) at any time. We make the transition smooth.',
     technical: 'No technical skills are required at all. We handle design, development, content, launch, and ongoing support. You just share your vision and approve the work.',
     timeline: 'Simple websites and branding projects (logos, flyers) are typically ready in 5–10 days. Full websites or apps usually take 2–4 weeks depending on complexity and how quickly you provide content.',
     payment: 'We accept MTN MoMo (*126# → Send to 622 341 343), Orange Money, and bank transfer. Managed packages are billed yearly — the yearly fee is due once at the start of your service year (and you can split it into 2-3 interest-free MoMo installments). For MoMo we will give you exact instructions.',
@@ -392,7 +392,7 @@ const KNOWLEDGE = {
   fr: {
     welcome: I18N.fr['chat.welcome'],
     services: 'Nous créons des sites web personnalisés, des applications web, des chatbots IA, des boutiques en ligne et d\'autres services numériques pour les petites entreprises au Cameroun. Cela inclut la conception professionnelle de logos, flyers, cartes de visite, supports de branding, gestion des réseaux sociaux, optimisation Google Business, configuration WhatsApp Business et marketing digital. Nous gérons tout du concept au lancement et au support continu — aucune compétence technique requise de votre part.',
-    upgrade: 'Oui, vous pouvez passer à un forfait supérieur ou ajouter des services (comme le développement d\'applications ou du design supplémentaire) à tout moment. Nous assurons une transition fluide.',
+    upgrade: 'Oui, vous pouvez passer à un forfait supérieur ou ajouter des services (comme le développement d\'applications web ou du design supplémentaire) à tout moment. Nous assurons une transition fluide.',
     technical: 'Aucune compétence technique n\'est nécessaire. Nous nous occupons de la conception, du développement, du contenu, du lancement et du support continu. Vous partagez simplement votre vision et validez le travail.',
     timeline: 'Les sites simples et les projets de branding (logos, flyers) sont généralement prêts en 5 à 10 jours. Les sites complets ou les applications prennent généralement 2 à 4 semaines selon la complexité et la rapidité avec laquelle vous fournissez le contenu.',
     payment: 'Nous acceptons MTN MoMo (*126# → envoi vers 622 341 343), Orange Money et virement bancaire. Les forfaits gérés sont facturés à l\'année — le forfait annuel est dû une fois, au début de votre année de service (et vous pouvez l\'étaler en 2 ou 3 versements sans intérêts par MoMo). Pour MoMo nous vous donnerons les instructions précises.',
@@ -943,6 +943,9 @@ function detectLang(text) {
   const flat = s.replace(/['’]/g, '');
   const fr = (flat.match(FR_MARKERS) || []).length + (FR_ACCENTS.test(s) ? 2 : 0);
   const en = (flat.match(EN_MARKERS) || []).length;
+  // One unmistakable opener is enough when nothing English follows it:
+  // "Bonjour" or "Merci" alone used to be answered in English.
+  if (!en && /^\s*(bonjour|bonsoir|salut|coucou|merci|oui|d'accord)(?![\wà-ÿ])/i.test(s)) return 'fr';
   // A margin of two, not one: "no" is English, "non" is French, and a single
   // shared-looking word should never be enough to switch languages mid-order.
   if (fr >= en + 2) return 'fr';
@@ -950,9 +953,21 @@ function detectLang(text) {
   return null;
 }
 
+// Small talk is often just the way into a real message: "Hello, how much is a
+// website?", "thanks, and what does Starter cost?". These two helpers let the
+// small-talk branches step aside when something was actually asked.
+const ASKS_RE = /\?|\b(how (much|long|many|do|does|can|would|soon)|what (is|are|does|do|would|about)|when (can|will|do)|can (you|i|we)|do you|(i|we) (need|want|would like)|i'?d like|price|cost|combien|comment|quel(le)?s?|quand|pouvez|avez-vous|besoin|veux|voulons|voudrais|prix|tarif)\b/i;
+const ACCEPTS_RE = /\b(want|need|take|prefer|like|veux|prends|voudrais) (it|that|this|ça|celui|to (go|start|proceed|continue))/i;
+
+function afterSmallTalk(text, re) {
+  return text.replace(re, '').replace(/^[\s,.!;:-]+/, '');
+}
+
 // ── Intent / Question Router ──────────────────────────────────
 function getBotResponse(rawText, lang = currentLang) {
-  const text = rawText.toLowerCase().trim();
+  let text = rawText.toLowerCase().trim();
+  // Keep only the part after the small talk, in both forms the router uses.
+  const keepRest = (rest) => { text = rest; rawText = rawText.trim().slice(-rest.length); };
 
   // Follow the visitor into whichever language they are actually writing in,
   // and keep it: this is what makes every canned reply below bilingual in
@@ -1023,7 +1038,15 @@ function getBotResponse(rawText, lang = currentLang) {
   }
 
   // ── Greetings (typo-tolerant, time-aware) ───────────────────
-  if (/^(h[ae]l+[oa]*|h[iy]+|hey+|yo+|salut|bonjour|bonsoir|bonswa|good\s*(morning|afternoon|evening|day)|morning|evening|howdy|sup|ola)\b/i.test(text)) {
+  const GREETING = /^(h[ae]l+[oa]*|h[iy]+|hey+|yo+|salut|bonjour|bonsoir|bonswa|good\s*(morning|afternoon|evening|day)|morning|evening|howdy|sup|ola)\b/i;
+  let greeted = GREETING.test(text);
+  if (greeted) {
+    let rest = afterSmallTalk(text, GREETING);
+    rest = afterSmallTalk(rest, /^(there|harts|h@rts|team|everyone|sir|madam|good\s*(morning|afternoon|evening|day))\b/i);
+    const pleasantry = /^(how are|how're|how is it|how's|ça va|comment (allez|vas|ça va))/i.test(rest);
+    if (!pleasantry && rest.split(/\s+/).filter(Boolean).length >= 3) { keepRest(rest); greeted = false; }
+  }
+  if (greeted) {
     const hour = new Date().getHours();
     const timeGreet = hour < 12
       ? (lang === 'fr' ? 'Bonjour' : 'Good morning')
@@ -1038,7 +1061,11 @@ function getBotResponse(rawText, lang = currentLang) {
   }
 
   // ── Farewells ────────────────────────────────────────────────
-  if (/^(bye+|goodbye|see you|au revoir|à bientôt|ciao|bonne journée|bonne soirée|tchao|take care|later)\b/i.test(text)) {
+  // "Later" and "take care" only say goodbye on their own: "Later this year we
+  // need a new site" and "Take care of our website" are requests.
+  const FAREWELL = /^(bye+|goodbye|see you|au revoir|à bientôt|ciao|bonne journée|bonne soirée|tchao|take care|later)(?![\wà-ÿ])/i;
+  if (FAREWELL.test(text) && !ASKS_RE.test(text) &&
+      !(/^(take care of|later (this|on|in|next))\b/i.test(text))) {
     return {
       text: lang === 'fr'
         ? 'Bonne journée ! Ce fil reste ouvert si vous voulez reprendre — et l\'équipe est sur WhatsApp au +237 622 341 343 si vous préférez parler à quelqu\'un.'
@@ -1047,7 +1074,7 @@ function getBotResponse(rawText, lang = currentLang) {
   }
 
   // ── Thank you ────────────────────────────────────────────────
-  if (/\b(thank(s| you)?|merci|thx|ty|much appreciated|grand merci|super merci)\b/i.test(text) && !/^no\b/i.test(text)) {
+  if (/\b(thank(s| you)?|merci|thx|ty|much appreciated|grand merci|super merci)\b/i.test(text) && !/^no\b/i.test(text) && !ASKS_RE.test(text)) {
     return {
       text: lang === 'fr'
         ? 'Avec plaisir. Autre chose à clarifier, ou on passe à la suite ?'
@@ -1056,7 +1083,13 @@ function getBotResponse(rawText, lang = currentLang) {
   }
 
   // ── Positive short replies (OK / Yes / Sure) — context-aware ─
-  if (/^(yes+|yep|yup|sure+|ok+|okay|alright|agree|correct|oui|d'accord|bien sûr|absolument|affirmative|go ahead|let\'s go|allons-y)\b/i.test(text)) {
+  const AGREES = /^(yes+|yep|yup|sure+|ok+|okay|alright|agree|correct|oui|d'accord|bien sûr|absolument|affirmative|go ahead|let\'s go|allons-y)\b/i;
+  let agrees = AGREES.test(text);
+  if (agrees) {
+    const rest = afterSmallTalk(text, AGREES);
+    if (ASKS_RE.test(rest) && !ACCEPTS_RE.test(rest) && rest.split(/\s+/).length >= 3) { keepRest(rest); agrees = false; }
+  }
+  if (agrees) {
     if (selectedPackage && currentStage === 'selection') {
       const pkgName = p[selectedPackage].name[lang] || p[selectedPackage].name.en;
 
@@ -1125,6 +1158,19 @@ function getBotResponse(rawText, lang = currentLang) {
     lastTopic = 'ai_chatbots';
   }
 
+  // ── Web apps ────────────────────────────────────────────────
+  // Half of what we sell. The bare word "app" further down means a phone app,
+  // which we don't build, so "we need a web app" was being turned away.
+  // Price, timing and past-work questions go on to the branches that answer them.
+  const webApp = /\b(web[\s-]*apps?|web[\s-]*applications?|applications? web)\b/i.test(text);
+  if (webApp) {
+    lastTopic = 'custom_software';
+    if (!/(price|prix|cost|coût|coute|combien|how much|how long|tarif|budget|timeline|délai|have you (built|done|made)|built before|portfolio|example|exemple|réalis)/i.test(text)) {
+      currentStage = 'selection';
+      return enterpriseReply('custom_software', lang);
+    }
+  }
+
   // ── Custom software / internal systems ──────────────────────
   // Kept above the generic "website" branch so "custom system to manage stock"
   // isn't answered with a $80 landing-page package.
@@ -1185,6 +1231,16 @@ function getBotResponse(rawText, lang = currentLang) {
     };
   }
 
+  // ── Asking for a person or a number ──────────────────────────
+  // Above the "I want…" branch, which used to answer "I want to speak to
+  // someone" with another question. "team" alone is what we tell people to type.
+  if (/^(the |your |l'|votre )?(team|équipe|human|humain)[\s.!]*$/i.test(text) ||
+      /\b(speak|talk|chat) (to|with) ((a|an|the|your|real|actual) )*(human|person|someone|somebody|agent|team|advisor)\b/i.test(text) ||
+      /\bparler (à|avec) (l'|(une?|votre|quelqu|vrai|vraie)\s*)*('un|humain|personne|conseiller|équipe)/i.test(text) ||
+      /\b(your (phone|telephone|whatsapp|contact) (number|details)|votre (num[ée]ro|t[ée]l[ée]phone|whatsapp))/i.test(text)) {
+    return { text: k.contact, action: 'handoff' };
+  }
+
   // ── Build Log / reading before contact ───────────────────────
   // Some visitors want to read, not talk. Sending them away to an article is a
   // better outcome than a hard CTA they bounce off — they come back warmer.
@@ -1198,7 +1254,7 @@ function getBotResponse(rawText, lang = currentLang) {
   }
 
   // ── Portfolio / examples ─────────────────────────────────────
-  if (/\b(portfolio|example[s]?|past work|show me.*work|previous client|sample[s]?|what have you (built|done|made)|built before|réalisation[s]?|travaux?|exemple[s]?|référence[s]?|vos travaux|déjà (fait|réalisé|construit))\b/i.test(text)) {
+  if (/\b(portfolio|example[s]?|past work|show me.*work|previous client|sample[s]?|what [\w ]{0,20}have you (built|done|made)|built before|réalisation[s]?|travaux?|exemple[s]?|référence[s]?|vos travaux|déjà (fait|réalisé|construit))\b/i.test(text)) {
     return {
       isHTML: true,
       text: lang === 'fr'
@@ -1239,7 +1295,7 @@ function getBotResponse(rawText, lang = currentLang) {
       packageInferred = true;    // we guessed — they only said "website"
       return { text: websiteOptions(lang) };
     }
-    if (/\b(app(?:lication)?|mobile)\b/i.test(text)) {
+    if (!webApp && /\b(app(?:lication)?|mobile)\b/i.test(text)) {
       return { text: appIntentReply(lang) };
     }
     if (/\b(logo|flyer|brand|design|carte de visite|business card)\b/i.test(text)) {
@@ -1248,7 +1304,11 @@ function getBotResponse(rawText, lang = currentLang) {
     if (/\b(social media|réseaux sociaux|instagram|facebook|marketing)\b/i.test(text)) {
       return { text: socialReply(lang) };
     }
-    return {
+    // A specific wish no rule recognised ("I want to buy a laptop"): let the AI
+    // layer answer it. This text is what shows when that layer is off. Price and
+    // timing questions about a web app carry on to their own branches.
+    if (!webApp) return {
+      fallback: true,
       text: lang === 'fr'
         ? 'Dites-nous ce que fait votre activité et ce que vous cherchez à régler — c\'est en général assez pour vous orienter vers la bonne chose.'
         : 'Tell us what the business does and what you\'re trying to fix — that\'s usually enough for us to point you at the right thing.'
@@ -1426,7 +1486,7 @@ function getBotResponse(rawText, lang = currentLang) {
   // too. This branch used to promise custom Android/iOS builds "from around $500",
   // a service and a price that exist in no catalog, contradicting the LLM half of
   // the same conversation.
-  if (/\b(app(?:lication)?s?|mobile app|android|ios|play store|application mobile)\b/i.test(text)) {
+  if (!webApp && /\b(app(?:lication)?s?|mobile app|android|ios|play store|application mobile)\b/i.test(text)) {
     return { text: appIntentReply(lang) };
   }
 
@@ -1446,7 +1506,7 @@ function getBotResponse(rawText, lang = currentLang) {
   }
 
   // ── Upgrade ───────────────────────────────────────────────────
-  if (/\b(upgrade|changer de forfait|passer au|augmenter|later|plus tard)\b/i.test(text)) {
+  if (/\b(upgrade|changer de forfait|passer au|augmenter)\b|\b(add|change|switch|move|ajouter|changer)\b.{0,40}\b(later|plus tard)\b/i.test(text)) {
     return { text: k.upgrade };
   }
 
